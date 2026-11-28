@@ -7,6 +7,7 @@ on:
     branches: [cursor/jasmine-launch-video-cloud-render]
     paths:
       - "launch/videos/jasmine-launch/**"
+      - "launch/videos/jasmine-before-thinking/**"
       - ".github/workflows/launch-video-render.yml"
   workflow_dispatch:
     inputs:
@@ -19,9 +20,9 @@ on:
       project:
         description: Project under launch/videos/
         required: true
-        default: jasmine-launch
+        default: jasmine-before-thinking
         type: choice
-        options: [jasmine-launch, jasmine-cloud, jasmine-own-computer]
+        options: [jasmine-before-thinking, jasmine-launch, jasmine-cloud, jasmine-own-computer]
 
 concurrency:
   group: launch-video-render
@@ -54,7 +55,7 @@ jobs:
         run: |
           PROJECT="${{ inputs.project }}"
           QUALITY="${{ inputs.quality }}"
-          echo "project=${PROJECT:-jasmine-launch}" >> "$GITHUB_OUTPUT"
+          echo "project=${PROJECT:-jasmine-before-thinking}" >> "$GITHUB_OUTPUT"
           echo "quality=${QUALITY:-delivery}" >> "$GITHUB_OUTPUT"
 
       - name: Ensure HyperFrames browser
@@ -75,23 +76,23 @@ jobs:
           npx --yes hyperframes@latest render . \
             --quality "${{ steps.cfg.outputs.quality }}" \
             --format mp4 \
-            --output "$GITHUB_WORKSPACE/out/jasmine-launch.mp4" \
+            --output "$GITHUB_WORKSPACE/out/${{ steps.cfg.outputs.project }}.mp4" \
             --no-browser-gpu \
             --workers 2 \
             --strict
 
       - name: Probe output
         run: |
-          ls -lh out/jasmine-launch.mp4
+          ls -lh "out/${{ steps.cfg.outputs.project }}.mp4"
           ffprobe -v error -show_entries format=duration,size,bit_rate \
             -show_entries stream=codec_name,width,height,r_frame_rate \
-            -of default=noprint_wrappers=1 out/jasmine-launch.mp4
+            -of default=noprint_wrappers=1 "out/${{ steps.cfg.outputs.project }}.mp4"
 
       - name: Upload MP4 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jasmine-launch-mp4
-          path: out/jasmine-launch.mp4
+          name: ${{ steps.cfg.outputs.project }}-mp4
+          path: out/${{ steps.cfg.outputs.project }}.mp4
           if-no-files-found: error
           retention-days: 14
 

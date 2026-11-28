@@ -1,0 +1,61 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #bg-c { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; image-rendering: pixelated; }
+  </style>
+  <div id="root" data-composition-id="bg" data-width="1920" data-height="1080">
+    <canvas id="bg-c" width="480" height="270"></canvas>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const c = document.getElementById("bg-c");
+      const g = c.getContext("2d");
+      const W = 480, H = 270;
+      const img = g.createImageData(W, H);
+      const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+      const ground = [7, 8, 7], leaf = [166, 232, 107], bud = [240, 183, 204];
+      // Memory-scan flood: calm → wait rise → restore flash → calm → end hit
+      const keys = [
+        [0, 0.04], [3.8, 0.07], [8.6, 0.22], [9.0, 1.0], [9.15, 1.0], [10.2, 0.05],
+        [20, 0.03], [34.6, 0.04], [35.1, 0.9], [36.0, 0.08], [42, 0.02]
+      ];
+      const flood = (t) => {
+        for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) {
+          const [t0, v0] = keys[i - 1], [t1, v1] = keys[i];
+          const u = (t - t0) / Math.max(1e-6, t1 - t0);
+          return v0 + (v1 - v0) * (u * u * (3 - 2 * u));
+        }
+        return 0;
+      };
+      const draw = (t) => {
+        const f = flood(t);
+        const d = img.data;
+        const scroll = (t * 18) % H;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const nx = x / W, ny = y / H;
+            // Horizontal memory pages drifting upward — different from the prior diagonal wash.
+            const band = ((y + scroll) % 28) / 28;
+            let v = 0.22 + 0.55 * Math.sin(band * Math.PI * 2 + t * 0.4) * (0.55 + 0.45 * Math.sin(nx * 2.4 + t * 0.15));
+            v = v * (0.55 + 0.45 * (1 - ny)) + f * (0.35 + 0.5 * v);
+            const lit = v > B[(y & 3) * 4 + (x & 3)];
+            const cool = Math.sin(nx * 7 - t * 0.5) > 0.55;
+            const col = lit ? (cool ? bud : leaf) : ground;
+            const a = lit ? 0.28 + 0.62 * f : 1;
+            const i = (y * W + x) * 4;
+            d[i] = ground[0] + (col[0] - ground[0]) * a;
+            d[i + 1] = ground[1] + (col[1] - ground[1]) * a;
+            d[i + 2] = ground[2] + (col[2] - ground[2]) * a;
+            d[i + 3] = 255;
+          }
+        }
+        g.putImageData(img, 0, 0);
+      };
+      const clock = { t: 0 };
+      draw(0);
+      tl.fromTo(clock, { t: 0 }, { t: 42, duration: 42, ease: "none", onUpdate: () => draw(clock.t) }, 0);
+      window.__timelines["bg"] = tl;
+    })();
+  </script>
+</template>

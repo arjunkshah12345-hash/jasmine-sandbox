@@ -1,0 +1,31 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Geist", sans-serif; color: #f4f5f0; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .h { position: absolute; left: 120px; right: 120px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; white-space: pre; }
+    #s6-a { top: 220px; font-size: 110px; }
+    #s6-b { top: 380px; font-size: 110px; color: #a6e86b; }
+    #s6-c { top: 540px; font-size: 110px; }
+    #s6-note { position: absolute; left: 120px; right: 120px; top: 760px; font-size: 34px; color: #6b7068; }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080">
+    <div id="s6-a" class="h"></div>
+    <div id="s6-b" class="h"></div>
+    <div id="s6-c" class="h"></div>
+    <div id="s6-note" class="mono"></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      JX.scramble(tl, "#s6-a", "Your Linux box.", 0.1, 0.45);
+      JX.scramble(tl, "#s6-b", "Apache-2.0.", 1.4, 0.4);
+      JX.scramble(tl, "#s6-c", "First on 12 of 25.", 2.6, 0.45);
+      JX.scramble(tl, "#s6-note", "aisandboxbench harness · self-run · we publish where we lose too", 4.0, 0.5);
+      tl.to(["#s6-a", "#s6-b", "#s6-c", "#s6-note"], { opacity: 0, y: -20, duration: 0.2, stagger: 0.03, ease: "power3.in" }, 6.7);
+      window.__timelines["s6"] = tl;
+    })();
+  </script>
+</template>

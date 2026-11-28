@@ -1,0 +1,47 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Geist", sans-serif; color: #f4f5f0; }
+    #s3-flash { position: absolute; inset: 0; background: #a6e86b; opacity: 0; }
+    #s3-scan {
+      position: absolute; left: 0; right: 0; height: 120px; top: 0;
+      background: linear-gradient(to bottom, transparent, rgba(244,245,240,0.55), transparent);
+      transform: translateY(-120px);
+    }
+    #s3-mark { position: absolute; left: 820px; top: 180px; width: 280px; height: 280px; }
+    #s3-name { position: absolute; left: 0; right: 0; top: 500px; text-align: center; font-size: 200px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+    #s3-line { position: absolute; left: 0; right: 0; top: 740px; text-align: center; font-size: 52px; font-weight: 500; color: #a6e86b; letter-spacing: -0.02em; }
+  </style>
+  <div id="root" data-composition-id="s3" data-width="1920" data-height="1080">
+    <div id="s3-flash"></div>
+    <div id="s3-scan"></div>
+    <svg id="s3-mark" viewBox="0 0 24 24">
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <circle class="ctr" cx="12" cy="12" r="1.7" fill="#a6e86b"/>
+    </svg>
+    <div id="s3-name">Jasmine</div>
+    <div id="s3-line"></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#s3-flash", { opacity: 1 }, { opacity: 0, duration: 0.55, ease: "expo.out" }, 0);
+      tl.fromTo("#s3-scan", { y: -120, opacity: 0.9 }, { y: 1080, opacity: 0, duration: 0.7, ease: "power2.in" }, 0);
+      gsap.utils.toArray("#s3-mark .pt").forEach((p, i) => {
+        tl.fromTo(p, { rotation: i * 72 - 90, scale: 0, opacity: 0, svgOrigin: "12 12" },
+          { rotation: i * 72, scale: 1, opacity: 0.95, svgOrigin: "12 12", duration: 0.55, ease: "expo.out" }, 0.15 + i * 0.04);
+      });
+      tl.fromTo("#s3-mark .ctr", { scale: 0, svgOrigin: "12 12" }, { scale: 1, svgOrigin: "12 12", duration: 0.4, ease: "back.out(2)" }, 0.4);
+      tl.fromTo("#s3-name", { clipPath: "inset(0 100% 0 0)", y: 24 }, { clipPath: "inset(0 0% 0 0)", y: 0, duration: 0.55, ease: "expo.out" }, 0.45);
+      JX.scramble(tl, "#s3-line", "Ready before the thought finishes.", 1.0, 0.55);
+      tl.to(["#s3-mark", "#s3-name", "#s3-line"], { opacity: 0, y: -24, duration: 0.2, stagger: 0.03, ease: "power3.in" }, 3.75);
+      window.__timelines["s3"] = tl;
+    })();
+  </script>
+</template>
