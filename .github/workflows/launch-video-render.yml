@@ -1,6 +1,13 @@
 name: Launch video render (cloud)
 
 on:
+  # Runs on this feature branch immediately (workflow_dispatch only lists
+  # workflows that already exist on the default branch).
+  push:
+    branches: [cursor/jasmine-launch-video-cloud-render]
+    paths:
+      - "launch/videos/jasmine-launch/**"
+      - ".github/workflows/launch-video-render.yml"
   workflow_dispatch:
     inputs:
       quality:
@@ -42,23 +49,31 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
           ffmpeg -version | head -1
 
+      - name: Resolve project + quality
+        id: cfg
+        run: |
+          PROJECT="${{ inputs.project }}"
+          QUALITY="${{ inputs.quality }}"
+          echo "project=${PROJECT:-jasmine-launch}" >> "$GITHUB_OUTPUT"
+          echo "quality=${QUALITY:-delivery}" >> "$GITHUB_OUTPUT"
+
       - name: Ensure HyperFrames browser
-        working-directory: launch/videos/${{ inputs.project }}
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
         run: npx --yes hyperframes@latest browser ensure
 
       - name: Check composition
-        working-directory: launch/videos/${{ inputs.project }}
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
         run: npx --yes hyperframes@latest check --json
 
       - name: Render MP4 (cloud runner)
-        working-directory: launch/videos/${{ inputs.project }}
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
         env:
           # Software GPU path is expected on Actions; keep capture deterministic.
           HYPERFRAMES_RENDER_LOCK: "off"
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out"
           npx --yes hyperframes@latest render . \
-            --quality "${{ inputs.quality }}" \
+            --quality "${{ steps.cfg.outputs.quality }}" \
             --format mp4 \
             --output "$GITHUB_WORKSPACE/out/jasmine-launch.mp4" \
             --no-browser-gpu \
@@ -82,7 +97,7 @@ jobs:
 
       - name: Upload contact-sheet snapshots
         if: always()
-        working-directory: launch/videos/${{ inputs.project }}
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
         continue-on-error: true
         run: |
           npx --yes hyperframes@latest snapshot --at 1,6,10,15,22,29,36,40 --json || true
