@@ -1,5 +1,5 @@
 import { LB, metric, jasmineRow, fmt, type Metric } from "@/lib/jasmine-data";
-import { RATES, STD, stdHour, usd } from "@/lib/pricing";
+import { RATES, STD, stdHour, usd, CLOUD_OPEN } from "@/lib/pricing";
 
 /**
  * Head-to-head pages (/compare/<slug>). Every claim about another provider comes from a named source:
@@ -109,12 +109,12 @@ export function compareFaq(c: Competitor): { q: string; a: string }[] {
     const x = c.price.hour / JASMINE_HOUR;
     f.push({
       q: `Is Jasmine cheaper than ${c.name}?`,
-      a: `For a ${STD_LABEL} sandbox, Jasmine Cloud is ${usd(JASMINE_HOUR, 3)} an hour and ${c.name} lists ${usd(c.price.hour, 3)}${c.price.note ? ` ${c.price.note}` : ""} (${c.price.source}, checked Nov 23, 2026)${x >= 1.5 ? `, about ${Math.round(x)}× more` : ""}. Jasmine bills per second from prepaid credit with no minimum, gives ${usd(RATES.trialCredit, 0)} free, and is free to self-host.`,
+      a: `For a ${STD_LABEL} sandbox, Jasmine Cloud${CLOUD_OPEN ? " is" : " (early access) will be"} ${usd(JASMINE_HOUR, 3)} an hour and ${c.name} lists ${usd(c.price.hour, 3)}${c.price.note ? ` ${c.price.note}` : ""} (${c.price.source}, checked Nov 23, 2026)${x >= 1.5 ? `, about ${Math.round(x)}× more` : ""}. Jasmine bills per second from prepaid credit with no minimum, gives ${usd(RATES.trialCredit, 0)} free, and is free to self-host.`,
     });
   }
   f.push({
     q: `Is Jasmine an alternative to ${c.name}?`,
-    a: `Yes. Both give AI agents isolated sandboxes to run code in, over an SDK or HTTP API. Jasmine's engine is open source (Apache-2.0), so you can use the hosted Jasmine Cloud or run the same thing on your own Linux machine. Each sandbox is a Firecracker microVM with its own kernel, restored from a memory snapshot instead of booted.`,
+    a: `Yes. Both give AI agents isolated sandboxes to run code in, over an SDK or HTTP API. Jasmine's engine is open source (Apache-2.0), so you can run it on your own Linux machine today${CLOUD_OPEN ? " or use the hosted Jasmine Cloud" : ", with the hosted Jasmine Cloud in early access"}. Each sandbox is a Firecracker microVM with its own kernel, restored from a memory snapshot instead of booted.`,
   });
   if (c.features) {
     const has = (k: FeatureKey) => ({ yes: "yes", no: "no", limited: "limited or unverified" })[c.features![k]];
