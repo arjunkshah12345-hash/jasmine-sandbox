@@ -32,3 +32,11 @@ In Search Console: Performance > Search results > Add filter > Query > Custom (r
 For each query with high impressions and few clicks: open the page ranking for it. If the question fits that page, add it as a heading (or to the FAQ data) and answer it in the first sentence underneath. If no page fits, add a guide to `src/content/guides.ts`. Keep the words simple.
 
 Then refresh comparison numbers when `results/` changes (they're read from the data files automatically) and bump `updated` on any guide you edit.
+
+## IndexNow (Bing, Yandex, Seznam, Naver)
+Google Search Console isn't available on the account we use, so new and changed URLs are pushed to IndexNow instead: the key file is
+`public/d57244f12b3d775b72877942e5a3e3af.txt`. After a deploy that adds or changes pages, submit them:
+
+```sh
+curl -s https://tryjasmine.dev/sitemap.xml | grep -oE '<loc>[^<]+' | sed 's/<loc>//' | python3 -c 'import json,sys; print(json.dumps({"host":"tryjasmine.dev","key":"d57244f12b3d775b72877942e5a3e3af","keyLocation":"https://tryjasmine.dev/d57244f12b3d775b72877942e5a3e3af.txt","urlList":sys.stdin.read().split()}))' | curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.indexnow.org/indexnow -H 'content-type: application/json; charset=utf-8' -d @-
+```
