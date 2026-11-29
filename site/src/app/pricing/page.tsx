@@ -7,7 +7,7 @@ import { PRICING_FAQ } from "@/lib/pricing-faq";
 
 export const metadata: Metadata = {
   title: "Pricing: sandboxes for AI agents from $0.030/hour · Jasmine",
-  description: "Sandboxes for AI agents from $0.030 an hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free. Free and open source to self-host.",
+  description: "Free and open source to self-host. Jasmine Cloud (early access): $0.030 an hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free.",
   alternates: { canonical: "/pricing/" },
 };
 

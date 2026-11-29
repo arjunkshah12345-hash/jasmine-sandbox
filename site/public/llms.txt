@@ -1,6 +1,6 @@
 # Jasmine
 
-> Open-source sandboxes for AI agents. Every sandbox is a Firecracker microVM with its own kernel, restored from a memory snapshot, so it is ready for a first command in about 100 ms. Self-host it on any Linux machine with KVM (Apache-2.0), or use Jasmine Cloud: $0.030/hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free.
+> Open-source sandboxes for AI agents. Every sandbox is a Firecracker microVM with its own kernel, restored from a memory snapshot, so it is ready for a first command in about 100 ms. Self-host it free on any Linux machine with KVM (Apache-2.0). Jasmine Cloud, the hosted version, is in early access ($0.030/hour for 4 vCPU / 8 GiB when it opens).
 
 Key facts:
 - Start-up: ~100 ms from create to first command; ~28 ms per command (aisandboxbench's open-source harness, self-run, Nov 2026). First on 12 of 25 metrics against 13 hosted providers; weaker on raw disk writes and large bursts.
@@ -13,7 +13,7 @@ Key facts:
 - [Agent setup prompt](https://tryjasmine.dev/docs/agents/): have Claude Code, Codex or Cursor set Jasmine up
 - [SDKs](https://tryjasmine.dev/docs/sdk/) and [HTTP API](https://tryjasmine.dev/docs/api/)
 - [Browser sandboxes](https://tryjasmine.dev/docs/browser/) and [S3 mounts](https://tryjasmine.dev/docs/storage/)
-- [Jasmine Cloud](https://tryjasmine.dev/docs/cloud/) and [Self-hosting](https://tryjasmine.dev/docs/self-hosting/)
+- [Jasmine Cloud (early access)](https://tryjasmine.dev/docs/cloud/) and [Self-hosting](https://tryjasmine.dev/docs/self-hosting/)
 - [Pricing](https://tryjasmine.dev/pricing/)
 
 ## Compare

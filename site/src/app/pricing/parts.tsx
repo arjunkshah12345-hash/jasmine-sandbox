@@ -5,7 +5,7 @@ import { DitherButton } from "@/components/dithercn/dither-button";
 import { Card, Heading } from "@/components/site2/bits";
 import { useUser } from "@/lib/auth";
 import { REPO } from "@/lib/jasmine-data";
-import { RATES, STD, stdHour, usd } from "@/lib/pricing";
+import { RATES, STD, stdHour, usd, CLOUD_OPEN } from "@/lib/pricing";
 import { PRICING_FAQ } from "@/lib/pricing-faq";
 
 
@@ -23,11 +23,11 @@ export function Plans() {
     },
     {
       name: "Cloud",
-      badge: "Usage-based",
+      badge: CLOUD_OPEN ? "Usage-based" : "Early access",
       price: usd(stdHour(), 3),
       per: `per hour for ${STD.vcpus} vCPU · ${STD.gib} GiB`,
       blurb: `${usd(RATES.vcpuHour, 4)} per vCPU-hour plus ${usd(RATES.gibHour, 4)} per GiB-hour, billed per second from prepaid credit that never expires. No minimum, no fee per start. ${usd(RATES.trialCredit, 0)} free to try, no card.`,
-      cta: { label: "Start on Cloud", href: cloudHref, outline: false },
+      cta: { label: CLOUD_OPEN ? "Start on Cloud" : "Request early access", href: cloudHref, outline: false },
       items: ["Nothing to run or patch", "Paused sandboxes keep memory and cost storage only", `Snapshots at ${usd(RATES.storageGibMonth)} per GiB-month`, "Prepaid: you can never owe more than you put in", "Usage and billing in the dashboard"],
       featured: true,
     },

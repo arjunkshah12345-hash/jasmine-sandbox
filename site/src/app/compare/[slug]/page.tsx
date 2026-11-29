@@ -4,7 +4,7 @@ import { Prose } from "@/components/docs/prose";
 import { JsonLd, faqLd, breadcrumbLd, articleLd } from "@/components/seo/json-ld";
 import { Md } from "@/components/seo/md";
 import { fmt } from "@/lib/jasmine-data";
-import { usd } from "@/lib/pricing";
+import { usd, CLOUD_OPEN } from "@/lib/pricing";
 import { COMPETITORS, competitor, pairs, versus, compareFaq, FEATURE_LABELS, FEATURE_SOURCE, JASMINE_FEATURES, JASMINE_HOUR, STD_LABEL, type FeatureKey } from "@/lib/compare";
 import { Shell, Crumbs, PageTitle, CtaBox } from "../shell";
 
@@ -93,8 +93,8 @@ export default async function ComparePage({ params }: PageProps<"/compare/[slug]
 
           <h2 id="price">How much do Jasmine and {c.name} cost?</h2>
           <p>
-            Jasmine Cloud is <strong>{usd(JASMINE_HOUR, 3)} an hour</strong> for {STD_LABEL}, billed per second from prepaid credit: no minimum, no fee per start,
-            and a paused sandbox only pays for storage. Self-hosting is free.{" "}
+            Self-hosting is free. Jasmine Cloud{CLOUD_OPEN ? " is " : " (early access) will be "}<strong>{usd(JASMINE_HOUR, 3)} an hour</strong> for {STD_LABEL}, billed per second from prepaid credit: no minimum, no fee per start,
+            and a paused sandbox only pays for storage.{" "}
             {c.price ? <>{c.name} lists {usd(c.price.hour, 3)} an hour for the same size{c.price.note ? ` ${c.price.note}` : ""} ({c.price.source}, checked Nov 23, 2026).</> : <>For {c.name}&apos;s current prices, see its pricing page.</>}
           </p>
 

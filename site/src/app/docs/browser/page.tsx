@@ -29,7 +29,7 @@ const browser = await chromium.connectOverCDP(await sbx.cdpUrl());
         <p>In Python, <code>sbx.cdp_url()</code> works with Playwright&apos;s <code>chromium.connect_over_cdp(url)</code>.</p>
 
         <h2 id="template">Build the browser template (self-hosted)</h2>
-        <p>On Jasmine Cloud, the <code>browser</code> template is built in. On your own host, build it once:</p>
+        <p>On your own host, build it once (Jasmine Cloud will have it built in):</p>
         <Code>{`sudo jasmined build browser chromedp/headless-shell:stable --mem-mib 2048 --ready-port 9222 \\
   --start '${START}'`}</Code>
 

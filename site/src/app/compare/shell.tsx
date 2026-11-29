@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Nav, Footer } from "@/components/site2/rest";
+import { CLOUD_CTA, cloudCopy } from "@/lib/pricing";
 
 /** Shared frame for compare and guide pages: site nav, a readable column, footer. */
 export function Shell({ children }: { children: ReactNode }) {
@@ -41,10 +42,10 @@ export function CtaBox() {
   return (
     <div className="mt-16 rounded-2xl border border-[var(--leaf)]/30 bg-[var(--leaf)]/[0.04] p-7">
       <p className="text-lg font-medium text-white">Try it in a minute</p>
-      <p className="mt-2 text-zinc-400">Jasmine Cloud gives you $2 free with no card, or self-host it with one command.</p>
+      <p className="mt-2 text-zinc-400">{cloudCopy("Jasmine Cloud gives you $2 free with no card, or self-host it with one command.", "Self-host it with one command, free. Jasmine Cloud, the hosted version, is in early access.")}</p>
       <div className="mt-5 flex flex-wrap gap-3 text-sm">
-        <a href="/login?mode=signup&next=/dashboard" className="rounded-lg bg-[var(--leaf)] px-4 py-2 font-medium text-black">Get an API key</a>
-        <a href="/docs/self-hosting" className="rounded-lg border border-white/15 px-4 py-2 text-white hover:border-white/30">Self-host it</a>
+        <a href="/docs/self-hosting" className="rounded-lg bg-[var(--leaf)] px-4 py-2 font-medium text-black">Self-host it</a>
+        <a href={CLOUD_CTA.href} className="rounded-lg border border-white/15 px-4 py-2 text-white hover:border-white/30">{CLOUD_CTA.label}</a>
       </div>
     </div>
   );
