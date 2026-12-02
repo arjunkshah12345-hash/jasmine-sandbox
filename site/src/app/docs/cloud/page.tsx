@@ -3,7 +3,7 @@ import { Code, Callout } from "@/components/docs/kit";
 import { Prose, DocTitle } from "@/components/docs/prose";
 import { RATES, STD, stdHour, usd, CLOUD_OPEN, CLOUD_FREE } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "Jasmine Cloud: hosted sandboxes for AI agents · Jasmine", description: "Hosted Jasmine sandboxes with the same API (early access): $0.030/hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free.", alternates: { canonical: "/docs/cloud/" } };
+export const metadata: Metadata = { title: "Jasmine Cloud: hosted sandboxes for AI agents · Jasmine", description: CLOUD_FREE ? "Hosted Jasmine sandboxes with the same API, free during the community beta: no card, no credit, just usage limits." : "Hosted Jasmine sandboxes with the same API (early access): $0.030/hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free.", alternates: { canonical: "/docs/cloud/" } };
 
 const limits: [string, string, string][] = [
   ["Running at once", "2", "20"],

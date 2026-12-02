@@ -84,6 +84,16 @@ test("community mode: free compute with trial limits and short timeouts", async 
   for (const s of [a, c]) await req("DELETE", `/v1/sandboxes/${s.body.id}`);
 });
 
+test("community mode: usage is recorded but never taken off a stored balance", async () => {
+  // Same config the gateway runs with; each test file is its own process.
+  Object.assign(process.env, { JASMINE_STORE: "memory", JASMINE_FREE: "1", JASMINE_DEV_KEYS: "jsm_paid_before_beta_0000000000:pat:5:paid" });
+  const { openStore } = await import("../src/store.mjs");
+  const store = await openStore();
+  await store.addUsage("pat", "2026-12", "2026-12-01", { cpuS: 3600, gibS: 0, storageGibS: 0, usd: 1.25 });
+  assert.equal((await store.accountByUid("pat")).balanceUsd, 5, "prepaid credit is left alone");
+  assert.equal((await store.monthUsage("pat", "2026-12")).cpuS, 3600, "usage still counted");
+});
+
 test("community mode: payments are off even if Stripe keys are set", async () => {
   const r = await fetch(`${G}/billing/webhook`, { method: "POST", headers: { "stripe-signature": "t=1,v1=00" }, body: "{}" });
   assert.equal(r.status, 404);

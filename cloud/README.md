@@ -22,9 +22,12 @@ Rates live in `gateway/src/config.mjs` and `site/src/app/pricing/parts.tsx`; cha
 
 ## Community tier (free, one box)
 
-For a donated or free machine, `JASMINE_FREE=1` turns off money entirely: no balance, no trial credit, no Stripe (the webhook returns 404 even if keys are set). Everyone gets the trial limits (2 running, 5 total, 4 vCPU / 8 GiB), sandboxes default to 15 minutes and stop after at most an hour, and paused ones are deleted after 3 days. Usage is still metered so you can see who uses what. The whole stack fits on one machine with `/dev/kvm`:
+For a donated or free machine, `JASMINE_FREE=1` turns off money entirely: no balance checks or deductions, no trial credit, no Stripe (the webhook returns 404 even if keys are set). Usage is still metered so you can see who uses what. Defaults in this mode: everyone gets the trial limits (2 running, 5 total, 4 vCPU / 8 GiB), sandboxes stop after 15 minutes unless they ask for more, up to an hour, and paused ones are deleted after 3 days. These are defaults: a user document's `limits` overrides the per-account limits, and `TIMEOUT_DEFAULT_S`, `TIMEOUT_MAX_S` and `PAUSED_MAX_DAYS` change the rest.
+
+The whole stack fits on one machine with `/dev/kvm`. First deploy the Firestore rules and the `keys.hash` index (step 2 below); API-key lookups fail without the index:
 
 ```sh
+cd site/firebase && firebase deploy --only firestore
 sudo DOMAIN=api.tryjasmine.dev FIREBASE_SA=./sa.json cloud/deploy/single-box.sh
 ```
 
