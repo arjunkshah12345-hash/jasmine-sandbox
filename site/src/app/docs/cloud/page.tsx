@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Code, Callout } from "@/components/docs/kit";
 import { Prose, DocTitle } from "@/components/docs/prose";
-import { RATES, STD, stdHour, usd, CLOUD_OPEN } from "@/lib/pricing";
+import { RATES, STD, stdHour, usd, CLOUD_OPEN, CLOUD_FREE } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "Jasmine Cloud: hosted sandboxes for AI agents · Jasmine", description: "Hosted Jasmine sandboxes with the same API (early access): $0.030/hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free.", alternates: { canonical: "/docs/cloud/" } };
+export const metadata: Metadata = { title: "Jasmine Cloud: hosted sandboxes for AI agents · Jasmine", description: CLOUD_FREE ? "Hosted Jasmine sandboxes with the same API, free during the community beta: no card, no credit, just usage limits." : "Hosted Jasmine sandboxes with the same API (early access): $0.030/hour for 4 vCPU / 8 GiB, billed per second from prepaid credit, $2 free.", alternates: { canonical: "/docs/cloud/" } };
 
 const limits: [string, string, string][] = [
   ["Running at once", "2", "20"],
@@ -26,6 +26,13 @@ export default function Cloud() {
           <a href="/docs/self-hosting" className="text-[var(--leaf)]">self-hosting</a> is free and uses the same API.
         </div>
       )}
+      {CLOUD_FREE && (
+        <div className="mt-8 rounded-xl border border-[var(--leaf)]/30 bg-[var(--leaf)]/[0.05] p-5 text-sm leading-relaxed text-zinc-300">
+          <strong className="text-white">Free community beta.</strong> Jasmine Cloud is free right now: no card, no credit. Every account can run 2 sandboxes
+          at once (5 in total, up to 4 vCPU · 8 GiB each). Sandboxes stop after 15 minutes unless you pass <code>timeout</code> (up to an hour), and paused
+          ones are deleted after 3 days. The billing section below is how paid plans will work; they aren&apos;t on yet.
+        </div>
+      )}
       <Prose>
         <h2 id="start">Start</h2>
         <ol>
@@ -39,10 +46,10 @@ export JASMINE_API_KEY=jsm_…
 curl -sX POST $JASMINE_URL/v1/sandboxes -H "authorization: Bearer $JASMINE_API_KEY" \\
   -H 'content-type: application/json' -d '{"timeout": 600}'
 `}</Code>
-        <p>
+        {!CLOUD_FREE && <p>
           Every account starts with {usd(RATES.trialCredit, 0)} of credit, no card needed. That is about {Math.round(RATES.trialCredit / stdHour())} hours of a{" "}
           {STD.vcpus} vCPU · {STD.gib} GiB sandbox.
-        </p>
+        </p>}
 
         <h2 id="billing">Billing</h2>
         <p>

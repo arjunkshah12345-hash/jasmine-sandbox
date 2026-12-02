@@ -192,6 +192,7 @@ export class Meter {
 
   /** Out of credit, or past the account's own optional monthly cap. */
   async overCap(uid, account) {
+    if (config.free) return false; // community mode: usage is recorded but never billed
     if ((await this.balance(uid)) <= 0) return "balance";
     account ??= (await this.store.accountByUid(uid)) ?? {};
     const cap = account.limits?.monthlySpendUsd ?? config.limits.monthlySpendUsd;

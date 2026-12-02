@@ -5,6 +5,9 @@
 #        FIREBASE_SA=/root/firebase-sa.json \
 #        STRIPE_SECRET_KEY=sk_live_... STRIPE_WEBHOOK_SECRET=whsec_... ./gateway.sh
 #
+# FREE=1 runs the free community tier: no balance, no payments, trial limits for everyone
+# (leave the STRIPE_* variables unset).
+#
 # Run from a checkout of the repo (it installs ../gateway). Point DOMAIN's DNS
 # A record at this machine first so Caddy can get a certificate.
 set -eu
@@ -34,6 +37,7 @@ GOOGLE_APPLICATION_CREDENTIALS=/etc/jasmine-gateway/firebase-sa.json
 STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
 STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
 SITE_URL=${SITE_URL:-https://tryjasmine.dev}
+JASMINE_FREE=${FREE:-}
 ENV
 chgrp jasmine-gw /etc/jasmine-gateway/env
 

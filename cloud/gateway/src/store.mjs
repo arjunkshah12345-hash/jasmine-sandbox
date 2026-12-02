@@ -79,12 +79,13 @@ function memoryStore() {
     async monthUsage(uid, month) {
       return { ...emptyUsage(), ...(months.get(`${uid}/${month}`) ?? {}) };
     },
-    /** Record usage and take its cost off the balance. */
+    /** Record usage and take its cost off the balance (community mode records it but never charges). */
     async addUsage(uid, month, _day, d) {
       const k = `${uid}/${month}`;
       const u = { ...emptyUsage(), ...(months.get(k) ?? {}) };
       for (const f of Object.keys(d)) u[f] += d[f];
       months.set(k, u);
+      if (config.free) return;
       const acc = user(uid);
       acc.balanceUsd = (acc.balanceUsd ?? 0) - d.usd;
     },
@@ -155,7 +156,7 @@ async function firestoreStore() {
       const b = db.batch();
       b.set(db.doc(`usage/${uid}/months/${month}`), inc, { merge: true });
       b.set(db.doc(`usage/${uid}/days/${day}`), inc, { merge: true });
-      b.set(db.doc(`users/${uid}`), { balanceUsd: FieldValue.increment(-d.usd) }, { merge: true });
+      if (!config.free) b.set(db.doc(`users/${uid}`), { balanceUsd: FieldValue.increment(-d.usd) }, { merge: true });
       await b.commit();
     },
   };

@@ -36,7 +36,7 @@ async function authenticate(req) {
   let a = hit.account;
   if (!a) throw new HttpError(401, "missing or invalid API key (create one at tryjasmine.dev/dashboard)");
   if (a.suspended) throw new HttpError(403, "this account is suspended. Email support@tryjasmine.dev.");
-  if (!a.trialGranted) {
+  if (!a.trialGranted && !config.free) {
     // First Cloud request from this account: grant the one-time trial credit.
     await store.grantTrial(a.uid);
     meter.balances.delete(a.uid);
@@ -47,7 +47,8 @@ async function authenticate(req) {
 }
 
 // Trial accounts (no top-up yet) get tighter limits; a user doc can override either.
-const limitsOf = (a) => ({ ...config.limits, ...(a.paid ? {} : config.trialLimits), ...(a.limits ?? {}) });
+// In community mode everyone gets trial limits; there is nothing to pay for.
+const limitsOf = (a) => ({ ...config.limits, ...(a.paid && !config.free ? {} : config.trialLimits), ...(a.limits ?? {}) });
 
 const createLog = new Map(); // uid -> timestamps (ms) of recent creates
 function rateLimit(a) {
@@ -176,8 +177,9 @@ async function me(a, res) {
   const mine = meter.owned(a.uid);
   send(res, 200, {
     uid: a.uid,
-    balance_usd: round(await meter.balance(a.uid)),
-    trial: !a.paid,
+    plan: config.free ? "community" : a.paid ? "paid" : "trial",
+    balance_usd: config.free ? null : round(await meter.balance(a.uid)),
+    trial: config.free ? false : !a.paid,
     limits: limitsOf(a),
     rates: config.rates,
     month: { ...usage, usd: round(usage.usd) },
@@ -358,7 +360,7 @@ server.on("upgrade", async (req, socket, head) => {
 });
 
 await meter.start();
-server.listen(config.port, () => console.log(`jasmine cloud gateway on :${config.port} (${hosts().length} host(s), store=${config.store}, payments=${billing.enabled})`));
+server.listen(config.port, () => console.log(`jasmine cloud gateway on :${config.port} (${hosts().length} host(s), store=${config.store}, payments=${billing.enabled}${config.free ? ", community mode" : ""})`));
 
 const shutdown = async () => {
   server.close();

@@ -2,8 +2,12 @@
 
 const env = (k, d) => process.env[k] ?? d;
 const num = (k, d) => (process.env[k] === undefined ? d : Number(process.env[k]));
+// Community mode: a free, donated host. No balance, no payments, trial limits for
+// everyone and short timeouts so a few people can't hold the whole machine.
+const free = env("JASMINE_FREE", "") === "1";
 
 export const config = {
+  free,
   port: num("PORT", 8080),
   // Daemon hosts: "id=http://10.0.0.2:7171,id2=http://10.0.0.3:7171". Each runs jasmined
   // with JASMINE_API_KEY set to hostKey and listens only on the private network.
@@ -45,10 +49,10 @@ export const config = {
   // Until the first top-up an account is on the trial and gets less.
   trialLimits: { running: num("TRIAL_LIMIT_RUNNING", 2), total: num("TRIAL_LIMIT_TOTAL", 5), maxVcpus: 4, maxMemMib: 8192, snapshots: 3 },
   // Sandboxes stop by themselves so a forgotten loop can't run up a bill.
-  timeoutDefaultS: num("TIMEOUT_DEFAULT_S", 3600),
+  timeoutDefaultS: num("TIMEOUT_DEFAULT_S", free ? 900 : 3600),
   timeoutMinS: num("TIMEOUT_MIN_S", 10),
-  timeoutMaxS: num("TIMEOUT_MAX_S", 86400),
-  pausedMaxDays: num("PAUSED_MAX_DAYS", 30),
+  timeoutMaxS: num("TIMEOUT_MAX_S", free ? 3600 : 86400),
+  pausedMaxDays: num("PAUSED_MAX_DAYS", free ? 3 : 30),
 
   meterIntervalMs: num("METER_INTERVAL_MS", 10_000),
   flushIntervalMs: num("FLUSH_INTERVAL_MS", 60_000),
