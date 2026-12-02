@@ -1,5 +1,5 @@
 import { LB, metric, jasmineRow, fmt, type Metric } from "@/lib/jasmine-data";
-import { RATES, STD, stdHour, usd, CLOUD_OPEN } from "@/lib/pricing";
+import { RATES, STD, stdHour, usd, CLOUD_OPEN, CLOUD_FREE, CLOUD_IS } from "@/lib/pricing";
 
 /**
  * Head-to-head pages (/compare/<slug>). Every claim about another provider comes from a named source:
@@ -109,7 +109,7 @@ export function compareFaq(c: Competitor): { q: string; a: string }[] {
     const x = c.price.hour / JASMINE_HOUR;
     f.push({
       q: `Is Jasmine cheaper than ${c.name}?`,
-      a: `For a ${STD_LABEL} sandbox, Jasmine Cloud${CLOUD_OPEN ? " is" : " (early access) will be"} ${usd(JASMINE_HOUR, 3)} an hour and ${c.name} lists ${usd(c.price.hour, 3)}${c.price.note ? ` ${c.price.note}` : ""} (${c.price.source}, checked Nov 23, 2026)${x >= 1.5 ? `, about ${Math.round(x)}× more` : ""}. Jasmine bills per second from prepaid credit with no minimum, gives ${usd(RATES.trialCredit, 0)} free, and is free to self-host.`,
+      a: `For a ${STD_LABEL} sandbox, Jasmine Cloud${CLOUD_IS} ${usd(JASMINE_HOUR, 3)} an hour and ${c.name} lists ${usd(c.price.hour, 3)}${c.price.note ? ` ${c.price.note}` : ""} (${c.price.source}, checked Nov 23, 2026)${x >= 1.5 ? `, about ${Math.round(x)}× more` : ""}. ${CLOUD_FREE ? "Jasmine Cloud is free while the community beta runs, and Jasmine is free to self-host." : `Jasmine bills per second from prepaid credit with no minimum, gives ${usd(RATES.trialCredit, 0)} free, and is free to self-host.`}`,
     });
   }
   f.push({

@@ -5,7 +5,7 @@ import type { User } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { Card } from "@/components/site2/bits";
 import { firebase } from "@/lib/firebase";
-import { RATES, STD, stdHour, usd } from "@/lib/pricing";
+import { CLOUD_FREE, RATES, STD, stdHour, usd } from "@/lib/pricing";
 
 /** The Cloud gateway's public URL. Unset means Cloud isn't open yet: the dashboard keeps the early-access form. */
 export const CLOUD_API = (process.env.NEXT_PUBLIC_CLOUD_API ?? "").replace(/\/$/, "");
@@ -24,6 +24,36 @@ export function useMonthUsage(uid: string) {
 
 /** Balance shown to the user: an account that hasn't used Cloud yet still has its trial credit coming. */
 export const balanceOf = (p: CloudProfile | null) => (p?.trialGranted ? (p.balanceUsd ?? 0) : RATES.trialCredit);
+
+/** Community beta (gateway runs with JASMINE_FREE=1): no balance or top-ups, just the limits and this month's use. */
+function CommunityPanel({ usage }: { usage: Usage | null }) {
+  return (
+    <div id="cloud" className="scroll-mt-20">
+      <Card className="p-6">
+        <h2 className="text-lg font-medium text-white">Jasmine Cloud · free community beta</h2>
+        <p className="mt-1 max-w-xl text-sm text-zinc-500">
+          Free while the beta runs: no card, no credit. 2 sandboxes running at once (5 in total), up to {STD.vcpus} vCPU · {STD.gib} GiB each. Sandboxes
+          stop after 15 minutes unless you pass <code>timeout</code> (up to an hour); paused ones are deleted after 3 days.
+        </p>
+        <div className="mt-6 grid gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 font-mono text-sm sm:grid-cols-2">
+          {[
+            ["vCPU-hours this month", ((usage?.cpuS ?? 0) / 3600).toFixed(1)],
+            ["memory GiB-hours", ((usage?.gibS ?? 0) / 3600).toFixed(1)],
+          ].map(([k, v]) => (
+            <div key={k} className="bg-[#0b0c0b] p-4">
+              <p className="text-xs text-zinc-500">{k}</p>
+              <p className="mt-1 text-lg tabular-nums text-white">{v}</p>
+            </div>
+          ))}
+        </div>
+        <pre className="mt-6 overflow-x-auto rounded-lg border border-white/10 bg-black/50 p-3 font-mono text-[12.5px] leading-relaxed text-zinc-300">
+          {`export JASMINE_URL=${CLOUD_API} JASMINE_API_KEY=jsm_…\ncurl -sX POST $JASMINE_URL/v1/sandboxes -H "authorization: Bearer $JASMINE_API_KEY"`}
+        </pre>
+        <p className="mt-3 text-xs text-zinc-500">Use any key from above. Same API as self-hosted Jasmine, so moving to your own servers later is one variable.</p>
+      </Card>
+    </div>
+  );
+}
 
 export function CloudPanel({ user, profile }: { user: User; profile: CloudProfile | null }) {
   const usage = useMonthUsage(user.uid);
@@ -57,6 +87,8 @@ export function CloudPanel({ user, profile }: { user: User; profile: CloudProfil
   }
 
   const hoursLeft = Math.max(0, balance) / stdHour();
+
+  if (CLOUD_FREE) return <CommunityPanel usage={usage} />;
 
   return (
     <div id="cloud" className="scroll-mt-20">

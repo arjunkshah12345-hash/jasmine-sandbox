@@ -4,7 +4,7 @@ import { JsonLd, faqLd, breadcrumbLd } from "@/components/seo/json-ld";
 import { Md } from "@/components/seo/md";
 import { LB, metric, fmt, headToHead } from "@/lib/jasmine-data";
 import { COMPETITORS, JASMINE_HOUR, STD_LABEL } from "@/lib/compare";
-import { usd, CLOUD_OPEN } from "@/lib/pricing";
+import { usd, CLOUD_OPEN, CLOUD_IS } from "@/lib/pricing";
 import { Shell, Crumbs, PageTitle, CtaBox } from "./shell";
 
 const title = "Best sandboxes for AI agents (2026): 14 providers, measured";
@@ -20,7 +20,7 @@ export default function CompareHub() {
   const h2h = headToHead();
   const faq = [
     { q: "What is the fastest sandbox for AI agents?", a: `On aisandboxbench's same-machine track, Jasmine has the fastest median cold start (${fmt(val("cold", "jasmine"), "s")}, next best ${rows[1].name} at ${fmt(rows[1].cold, "s")}) and the fastest command round-trip. It ranks first on ${LB.wins} of ${LB.measured} metrics; Modal leads big bursts, and several providers lead raw disk throughput.` },
-    { q: "What is the cheapest sandbox for AI agents?", a: `Self-hosted Jasmine is free on your own hardware. Hosted, Jasmine Cloud${CLOUD_OPEN ? " is" : " (early access) will be"} ${usd(JASMINE_HOUR, 3)} an hour for ${STD_LABEL} with no minimum; E2B and Daytona list about $0.33 for the same size and Boat $0.036 plus a $20/month minimum (checked Nov 23, 2026). See [what a sandbox costs](/guides/ai-sandbox-pricing).` },
+    { q: "What is the cheapest sandbox for AI agents?", a: `Self-hosted Jasmine is free on your own hardware. Hosted, Jasmine Cloud${CLOUD_IS} ${usd(JASMINE_HOUR, 3)} an hour for ${STD_LABEL} with no minimum; E2B and Daytona list about $0.33 for the same size and Boat $0.036 plus a $20/month minimum (checked Nov 23, 2026). See [what a sandbox costs](/guides/ai-sandbox-pricing).` },
     { q: "Which AI sandbox is open source?", a: `Jasmine's whole engine is Apache-2.0 and runs on any Linux machine with KVM.${CLOUD_OPEN ? " You can use the hosted Jasmine Cloud and move to your own servers by changing one environment variable." : " A hosted version, Jasmine Cloud, is in early access."}` },
     { q: "How should I choose a sandbox for my agent?", a: "Count what your agent waits on. Coding agents create many short sandboxes and run many small commands, so cold start, command latency and pause/resume matter most. Data jobs care about disk and CPU throughput. Then check isolation (own kernel or shared), network rules, and whether you can self-host." },
   ];
