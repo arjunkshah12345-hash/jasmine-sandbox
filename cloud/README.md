@@ -20,6 +20,16 @@ Prepaid. Every account gets a one-time trial credit (`TRIAL_USD`, $2, no card). 
 
 Rates live in `gateway/src/config.mjs` and `site/src/app/pricing/parts.tsx`; change both together. Defaults: $0.0045 per vCPU-hour, $0.0015 per GiB-hour of memory, and $0.05 per GiB-month for paused sandboxes and snapshots.
 
+## Community tier (free, one box)
+
+For a donated or free machine, `JASMINE_FREE=1` turns off money entirely: no balance, no trial credit, no Stripe (the webhook returns 404 even if keys are set). Everyone gets the trial limits (2 running, 5 total, 4 vCPU / 8 GiB), sandboxes default to 15 minutes and stop after at most an hour, and paused ones are deleted after 3 days. Usage is still metered so you can see who uses what. The whole stack fits on one machine with `/dev/kvm`:
+
+```sh
+sudo DOMAIN=api.tryjasmine.dev FIREBASE_SA=./sa.json cloud/deploy/single-box.sh
+```
+
+Then build the site with `NEXT_PUBLIC_CLOUD_API=https://api.tryjasmine.dev NEXT_PUBLIC_CLOUD_FREE=1`. The dashboard and pricing copy then say "free community beta" instead of showing a balance and top-ups.
+
 ## Going live, in order
 
 1. **A sandbox host.** You need bare metal, or a VM with nested virtualization, where `ls /dev/kvm` works. Then run:

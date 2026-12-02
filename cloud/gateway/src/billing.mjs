@@ -37,7 +37,7 @@ async function stripe(path, params, idempotencyKey) {
 }
 
 export function billing(store) {
-  const enabled = Boolean(config.stripe.secretKey);
+  const enabled = !config.free && Boolean(config.stripe.secretKey);
   return {
     enabled,
 
@@ -77,6 +77,7 @@ export function billing(store) {
 
     /** Credit the balance once per paid Checkout session (Stripe retries webhooks). */
     async webhook(raw, signature) {
+      if (config.free) throw new HttpError(404, "payments are off on the free community instance");
       if (!config.stripe.webhookSecret || !verifyStripeSignature(raw, signature, config.stripe.webhookSecret)) {
         throw new HttpError(400, "bad signature");
       }
