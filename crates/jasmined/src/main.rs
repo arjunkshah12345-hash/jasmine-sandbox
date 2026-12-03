@@ -31,6 +31,11 @@ struct Cli {
     /// Static rclone binary for S3 mounts (copied into a sandbox on its first mount).
     #[arg(long, env = "JASMINE_RCLONE", default_value = "/usr/local/lib/jasmine/rclone", global = true)]
     rclone: PathBuf,
+    /// Cut sandboxes off from the internet: no outbound traffic at all, only the daemon's own
+    /// port proxy reaches them. For hosts that can't take abuse from their IP (a home connection,
+    /// a donated machine). Applied by `serve`; S3 mounts and package installs inside sandboxes stop working.
+    #[arg(long, env = "JASMINE_NO_EGRESS", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    no_egress: bool,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -72,7 +77,7 @@ enum Cmd {
 async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
     let cli = Cli::parse();
-    let cfg = manager::Config { data: cli.data, firecracker: cli.firecracker, kernel: cli.kernel, agent_bin: cli.agent, vm_uid_base: cli.vm_uid_base, rclone_bin: cli.rclone };
+    let cfg = manager::Config { data: cli.data, firecracker: cli.firecracker, kernel: cli.kernel, agent_bin: cli.agent, vm_uid_base: cli.vm_uid_base, rclone_bin: cli.rclone, no_egress: cli.no_egress };
     let server = matches!(cli.cmd, Cmd::Serve { .. });
     let mgr = manager::Manager::new(cfg, server, if server { cli.net_pool } else { 0 }).await?;
     match cli.cmd {

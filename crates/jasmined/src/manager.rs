@@ -20,6 +20,8 @@ pub struct Config {
     pub vm_uid_base: Option<u32>,
     /// Static rclone binary, copied into a sandbox the first time it mounts a bucket.
     pub rclone_bin: PathBuf,
+    /// No outbound traffic from sandboxes (see `NetPool::new`).
+    pub no_egress: bool,
 }
 
 /// An S3 (or S3-compatible) bucket to mount inside a sandbox.
@@ -224,7 +226,7 @@ impl Manager {
                 crate::fc::seal(&e.path(), gid, public).with_context(|| format!("seal template {}", e.path().display()))?;
             }
         }
-        let net = NetPool::new(net_pool, owns_sandboxes, cfg.vm_uid_base).await?;
+        let net = NetPool::new(net_pool, owns_sandboxes, cfg.vm_uid_base, cfg.no_egress).await?;
         Ok(Arc::new(Manager { cfg, net, sandboxes: Mutex::new(HashMap::new()) }))
     }
 

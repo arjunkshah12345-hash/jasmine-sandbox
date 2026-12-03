@@ -108,6 +108,27 @@ ip6tables -C FORWARD -s $R -p tcp --dport 25 -j DROP 2>/dev/null || ip6tables -I
     .await
 }
 
+/// With egress off, one DROP for everything the daemon's sandbox slots (0..MAX_SLOTS) send through
+/// the host, inserted above the accepts. Slots above that range belong to one-shot `jasmined build`
+/// runs, which keep the internet so template setup can install packages. Replies to the daemon's
+/// own proxy never traverse FORWARD, so previews and exec keep working. With egress on, remove the
+/// rule in case an earlier run added it.
+async fn egress(allow: bool, ipv6: bool) -> Result<()> {
+    let rule = |cmd: &str, first: &str, last: &str| {
+        let spec = format!("FORWARD -m iprange --src-range {first}-{last} -j DROP");
+        if allow {
+            format!("while {cmd} -D {spec} 2>/dev/null; do :; done")
+        } else {
+            format!("{cmd} -C {spec} 2>/dev/null || {cmd} -I {spec}")
+        }
+    };
+    let mut script = rule("iptables", &veth_ips(0).1, &veth_ips(MAX_SLOTS - 1).1);
+    if ipv6 {
+        script = format!("{script}\n{}", rule("ip6tables", &veth_ips6(0).1, &veth_ips6(MAX_SLOTS - 1).1));
+    }
+    sh(&script).await
+}
+
 async fn sh(script: &str) -> Result<()> {
     let out = tokio::process::Command::new("sh").arg("-ec").arg(script).output().await?;
     if !out.status.success() {
@@ -120,7 +141,7 @@ impl NetPool {
     /// `server`: true for the long-running daemon, which owns slots 0..MAX_SLOTS and
     /// clears leftovers from a previous run. One-shot CLI builds use a private slot
     /// above that range and leave the server's slots alone.
-    pub async fn new(min_free: usize, server: bool, vm_uid_base: Option<u32>) -> Result<Arc<Self>> {
+    pub async fn new(min_free: usize, server: bool, vm_uid_base: Option<u32>, no_egress: bool) -> Result<Arc<Self>> {
         let cleanup = if server {
             r#"
 for ns in $(ip netns list | awk '{print $1}' | grep '^wrn[0-9]*$' || true); do ip netns del "$ns"; done
@@ -154,6 +175,11 @@ iptables -C FORWARD -s 10.200.0.0/16 -p tcp --dport 25 -j DROP 2>/dev/null || ip
                 false
             }
         };
+        // Only the daemon owns the egress rule: one-shot `jasmined build` runs (which need the
+        // internet to pull packages) must neither add nor remove it.
+        if server {
+            egress(!no_egress, ipv6).await.context("sandbox egress rules")?;
+        }
         let first = if server { 0 } else { MAX_SLOTS + 1 + std::process::id() % 300 };
         let pool = Arc::new(NetPool { vm_uid_base, ipv6, free: Mutex::new(VecDeque::new()), next: AtomicU32::new(first), min_free, wake: Notify::new() });
         // Fill synchronously to the minimum so the first creates are fast, then keep topped up.

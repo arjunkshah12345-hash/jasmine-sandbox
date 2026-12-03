@@ -87,6 +87,38 @@ jobs:
             sudo nft list ruleset | grep -vE '^\s*$' | head -150
             exit 1
           fi
+      - name: No egress (JASMINE_NO_EGRESS cuts sandboxes off; exec, previews and builds still work)
+        run: |
+          J='content-type: application/json'; U=localhost:7171
+          restart() { sudo pkill -x jasmined; while pgrep -x jasmined >/dev/null; do sleep 0.1; done
+            sudo bash -c "$1 nohup jasmined serve >> /tmp/jasmined.log 2>&1 &"
+            for i in $(seq 100); do curl -fs $U/healthz >/dev/null && return; sleep 0.1; done; echo "daemon did not restart"; exit 1; }
+          ex() { curl -s $U/v1/sandboxes/$1/exec -H "$J" -d "$(jq -n --arg c "$2" '{cmd:$c, timeout_ms:20000}')" | jq -r '.stdout + .stderr + "exit=" + (.exit_code|tostring)'; }
+          get='import sys,urllib.request as u
+          try: print(u.urlopen(sys.argv[1], timeout=4).read().decode().strip())
+          except Exception as e: print("blocked", type(e).__name__)'
+          probe() { ex $1 "python3 -c '$get' $2"; }
+          restart JASMINE_NO_EGRESS=1
+          sudo iptables -S FORWARD | grep iprange
+          id=$(curl -fs -XPOST $U/v1/sandboxes -H "$J" -d '{}' | jq -r .id)
+          [ "$(ex $id 'echo alive')" = "alive
+          exit=0" ] || { echo "exec broke"; exit 1; }
+          v4=$(probe $id http://1.1.1.1/); v6=$(probe $id 'http://[2001:db8:6a73::2]:8080/')
+          echo "v4: $v4 / v6: $v6"
+          case "$v4$v6" in *v6-ok*) echo "IPv6 egress leaked"; exit 1;; esac
+          case "$v4" in blocked*) ;; *) echo "IPv4 egress leaked"; exit 1;; esac
+          ex $id 'cd /tmp && echo preview-ok > index.html && (setsid python3 -m http.server 3000 --bind 127.0.0.1 >/dev/null 2>&1 < /dev/null &); sleep 2'
+          [ "$(curl -fs $U/v1/sandboxes/$id/ports/3000/)" = preview-ok ] || { echo "preview broke"; exit 1; }
+          curl -fs -XDELETE $U/v1/sandboxes/$id >/dev/null
+          # One-shot builds keep the internet (their slots are outside the daemon's range).
+          sudo jasmined build egresstest "${{ inputs.image || 'python:3.12-slim' }}" --setup 'python3 -c "import socket; socket.create_connection((\"1.1.1.1\", 80), 8)"'
+          # Turning it off again removes the rule.
+          restart ""
+          ! sudo iptables -S FORWARD | grep -q iprange || { echo "rule left behind"; exit 1; }
+          id=$(curl -fs -XPOST $U/v1/sandboxes -H "$J" -d '{}' | jq -r .id)
+          [ "$(probe $id 'http://[2001:db8:6a73::2]:8080/')" = "v6-ok
+          exit=0" ] || { echo "egress not restored"; exit 1; }
+          curl -fs -XDELETE $U/v1/sandboxes/$id >/dev/null
       - name: Browser template (Chromium captured running; CDP over the preview URL)
         run: |
           time sudo jasmined build browser chromedp/headless-shell:stable --mem-mib 2048 --ready-port 9222 \
