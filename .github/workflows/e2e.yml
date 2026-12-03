@@ -111,7 +111,7 @@ jobs:
           [ "$(curl -fs $U/v1/sandboxes/$id/ports/3000/)" = preview-ok ] || { echo "preview broke"; exit 1; }
           curl -fs -XDELETE $U/v1/sandboxes/$id >/dev/null
           # One-shot builds keep the internet (their slots are outside the daemon's range).
-          sudo jasmined build egresstest "${{ inputs.image || 'python:3.12-slim' }}" --setup 'python3 -c "import urllib.request as u; u.urlopen(\"http://1.1.1.1/\", timeout=8)"'
+          sudo jasmined build egresstest "${{ inputs.image || 'python:3.12-slim' }}" --setup 'python3 -c "import socket; socket.create_connection((\"1.1.1.1\", 80), 8)"'
           # Turning it off again removes the rule.
           restart ""
           ! sudo iptables -S FORWARD | grep -q iprange || { echo "rule left behind"; exit 1; }
