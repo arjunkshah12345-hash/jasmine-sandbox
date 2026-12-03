@@ -1,0 +1,115 @@
+name: Launch video render (cloud)
+
+on:
+  # Runs on this feature branch immediately (workflow_dispatch only lists
+  # workflows that already exist on the default branch).
+  push:
+    branches: [cursor/jasmine-launch-video-cloud-render]
+    paths:
+      - "launch/videos/jasmine-launch/**"
+      - "launch/videos/jasmine-before-thinking/**"
+      - ".github/workflows/launch-video-render.yml"
+  workflow_dispatch:
+    inputs:
+      quality:
+        description: HyperFrames quality preset
+        required: true
+        default: delivery
+        type: choice
+        options: [draft, looks, delivery]
+      project:
+        description: Project under launch/videos/
+        required: true
+        default: jasmine-before-thinking
+        type: choice
+        options: [jasmine-before-thinking, jasmine-launch, jasmine-cloud, jasmine-own-computer]
+
+concurrency:
+  group: launch-video-render
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render on ubuntu (cloud compute)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Resolve project + quality
+        id: cfg
+        run: |
+          PROJECT="${{ inputs.project }}"
+          QUALITY="${{ inputs.quality }}"
+          echo "project=${PROJECT:-jasmine-before-thinking}" >> "$GITHUB_OUTPUT"
+          echo "quality=${QUALITY:-delivery}" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure HyperFrames browser
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
+        run: npx --yes hyperframes@latest browser ensure
+
+      - name: Check composition
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
+        run: npx --yes hyperframes@latest check --json
+
+      - name: Render MP4 (cloud runner)
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
+        env:
+          # Software GPU path is expected on Actions; keep capture deterministic.
+          HYPERFRAMES_RENDER_LOCK: "off"
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          npx --yes hyperframes@latest render . \
+            --quality "${{ steps.cfg.outputs.quality }}" \
+            --format mp4 \
+            --output "$GITHUB_WORKSPACE/out/${{ steps.cfg.outputs.project }}.mp4" \
+            --no-browser-gpu \
+            --workers 2 \
+            --strict
+
+      - name: Probe output
+        run: |
+          ls -lh "out/${{ steps.cfg.outputs.project }}.mp4"
+          ffprobe -v error -show_entries format=duration,size,bit_rate \
+            -show_entries stream=codec_name,width,height,r_frame_rate \
+            -of default=noprint_wrappers=1 "out/${{ steps.cfg.outputs.project }}.mp4"
+
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cfg.outputs.project }}-mp4
+          path: out/${{ steps.cfg.outputs.project }}.mp4
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload contact-sheet snapshots
+        if: always()
+        working-directory: launch/videos/${{ steps.cfg.outputs.project }}
+        continue-on-error: true
+        run: |
+          npx --yes hyperframes@latest snapshot --at 1,6,10,15,22,29,36,40 --json || true
+          mkdir -p "$GITHUB_WORKSPACE/out/snapshots"
+          cp -R .hyperframes/artifacts/snapshots/. "$GITHUB_WORKSPACE/out/snapshots/" 2>/dev/null || true
+
+      - name: Upload snapshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jasmine-launch-snapshots
+          path: out/snapshots
+          if-no-files-found: ignore
+          retention-days: 7

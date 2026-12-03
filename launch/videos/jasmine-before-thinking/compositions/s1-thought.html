@@ -1,0 +1,54 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Geist", sans-serif; color: #f4f5f0; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    #s1-panel {
+      position: absolute; left: 160px; top: 180px; width: 1180px; height: 620px;
+      border-radius: 24px; border: 2px solid rgba(244,245,240,0.12); background: #0c0e0c;
+      padding: 48px 56px; overflow: hidden;
+    }
+    #s1-role { font-size: 28px; color: #6b7068; letter-spacing: 0.04em; text-transform: uppercase; }
+    #s1-stream { margin-top: 36px; font-size: 44px; line-height: 1.35; font-weight: 500; letter-spacing: -0.02em; min-height: 240px; white-space: pre-wrap; }
+    #s1-cur { display: inline-block; width: 0.45em; height: 1em; background: #a6e86b; vertical-align: -0.08em; margin-left: 2px; }
+    #s1-badge {
+      position: absolute; right: 160px; top: 260px; width: 380px; padding: 28px 32px;
+      border-radius: 20px; border: 2px solid rgba(240,183,204,0.45); background: rgba(13,15,12,0.92);
+    }
+    #s1-badge-l { font-size: 26px; color: #6b7068; }
+    #s1-badge-t { margin-top: 12px; font-size: 36px; color: #f0b7cc; font-weight: 600; }
+    #s1-spin {
+      position: absolute; right: 48px; top: 48px; width: 48px; height: 48px;
+      border-radius: 50%; border: 4px solid rgba(240,183,204,0.25); border-top-color: #f0b7cc;
+    }
+    #s1-kicker { position: absolute; left: 160px; top: 860px; font-size: 34px; color: #6b7068; }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1920" data-height="1080">
+    <div id="s1-panel">
+      <div id="s1-role" class="mono">agent · turn 7</div>
+      <div id="s1-stream"><span id="s1-txt"></span><span id="s1-cur"></span></div>
+    </div>
+    <div id="s1-badge">
+      <div id="s1-spin"></div>
+      <div id="s1-badge-l" class="mono">sandbox</div>
+      <div id="s1-badge-t" class="mono">cold start…</div>
+    </div>
+    <div id="s1-kicker" class="mono">tokens are cheap. waiting is not.</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const line = "I'll spin up a sandbox, clone the repo, and run the test suite before I edit anything.";
+      tl.fromTo("#s1-panel", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }, 0);
+      tl.fromTo("#s1-badge", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out" }, 0.15);
+      tl.fromTo("#s1-kicker", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.35);
+      JX.type(tl, "#s1-txt", line, 0.4, 28);
+      tl.to("#s1-spin", { rotation: 720, duration: 3.4, ease: "none" }, 0.2);
+      tl.to("#s1-cur", { opacity: 0, duration: 0.2, repeat: 6, yoyo: true, ease: "steps(1)" }, 2.6);
+      tl.to(["#s1-panel", "#s1-badge", "#s1-kicker"], { opacity: 0, y: -20, duration: 0.2, stagger: 0.03, ease: "power3.in" }, 3.78);
+      window.__timelines["s1"] = tl;
+    })();
+  </script>
+</template>

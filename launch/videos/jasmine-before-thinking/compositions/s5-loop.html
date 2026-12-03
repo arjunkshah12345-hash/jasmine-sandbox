@@ -1,0 +1,57 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Geist", sans-serif; color: #f4f5f0; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    #s5-title { position: absolute; left: 0; right: 0; top: 110px; text-align: center; font-size: 56px; font-weight: 600; letter-spacing: -0.03em; }
+    #s5-term {
+      position: absolute; left: 260px; top: 220px; width: 1400px; height: 520px;
+      border-radius: 22px; border: 2px solid rgba(244,245,240,0.12); background: #0c0e0c;
+      padding: 40px 48px; overflow: hidden;
+    }
+    .s5-line { font-size: 36px; line-height: 1.55; white-space: pre; opacity: 0; }
+    .s5-line .ok { color: #a6e86b; }
+    .s5-line .dim { color: #6b7068; }
+    .s5-line .bud { color: #f0b7cc; }
+    #s5-forks { position: absolute; left: 200px; right: 200px; top: 780px; display: flex; justify-content: space-between; gap: 16px; }
+    .s5-chip {
+      flex: 1; padding: 18px 16px; border-radius: 14px; border: 2px solid rgba(166,232,107,0.35);
+      background: #0c0e0c; font-size: 30px; text-align: center; opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="s5" data-width="1920" data-height="1080" data-layout-allow-overflow>
+    <div id="s5-title"></div>
+    <div id="s5-term" class="mono">
+      <div class="s5-line" id="s5-l1"><span class="dim">$</span> await jasmine.create()</div>
+      <div class="s5-line" id="s5-l2"><span class="ok">✓</span> sbx_7f3a2c ready in <span class="ok">0.10 s</span></div>
+      <div class="s5-line" id="s5-l3"><span class="dim">$</span> sbx.exec("python3 -c 'print(6*7)'")</div>
+      <div class="s5-line" id="s5-l4"><span class="ok">→ 42</span> <span class="dim">(4.1 ms)</span></div>
+      <div class="s5-line" id="s5-l5"><span class="dim">$</span> sbx.pause() <span class="bud">· state kept</span></div>
+      <div class="s5-line" id="s5-l6"><span class="dim">$</span> sbx.snapshot() <span class="ok">→ snap_41c0</span></div>
+      <div class="s5-line" id="s5-l7"><span class="dim">$</span> jasmine.create({ template }) <span class="ok">× 4</span></div>
+    </div>
+    <div id="s5-forks">
+      <div class="s5-chip mono" id="s5-c1">sbx_90d1 · pytest</div>
+      <div class="s5-chip mono" id="s5-c2">sbx_90d2 · build</div>
+      <div class="s5-chip mono" id="s5-c3">sbx_90d3 · cargo test</div>
+      <div class="s5-chip mono" id="s5-c4">sbx_90d4 · preview</div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      JX.scramble(tl, "#s5-title", "Built for the agent loop.", 0.05, 0.4);
+      tl.fromTo("#s5-term", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "expo.out" }, 0.3);
+      ["#s5-l1", "#s5-l2", "#s5-l3", "#s5-l4", "#s5-l5", "#s5-l6", "#s5-l7"].forEach((id, i) => {
+        tl.fromTo(id, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28, ease: "expo.out" }, 0.55 + i * 0.38);
+      });
+      ["#s5-c1", "#s5-c2", "#s5-c3", "#s5-c4"].forEach((id, i) => {
+        tl.fromTo(id, { opacity: 0, y: 20, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: "expo.out" }, 4.0 + i * 0.08);
+      });
+      tl.to(["#s5-title", "#s5-term", "#s5-forks"], { opacity: 0, duration: 0.2, ease: "power3.in" }, 7.75);
+      window.__timelines["s5"] = tl;
+    })();
+  </script>
+</template>

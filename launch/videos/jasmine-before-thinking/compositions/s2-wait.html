@@ -1,0 +1,41 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Geist", sans-serif; color: #f4f5f0; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    #s2-label { position: absolute; left: 0; right: 0; top: 160px; text-align: center; font-size: 36px; color: #6b7068; letter-spacing: 0.08em; text-transform: uppercase; }
+    #s2-clock { position: absolute; left: 0; right: 0; top: 280px; text-align: center; font-size: 220px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+    #s2-unit { font-size: 72px; color: #6b7068; margin-left: 18px; font-weight: 500; }
+    #s2-miss { position: absolute; left: 0; right: 0; top: 580px; text-align: center; font-size: 42px; color: #f0b7cc; }
+    #s2-line { position: absolute; left: 360px; right: 360px; top: 720px; height: 8px; background: rgba(244,245,240,0.08); border-radius: 8px; overflow: hidden; }
+    #s2-fill { height: 100%; width: 0%; background: #f0b7cc; border-radius: 8px; }
+    #s2-cap { position: absolute; left: 0; right: 0; top: 780px; text-align: center; font-size: 48px; font-weight: 500; letter-spacing: -0.02em; }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1920" data-height="1080">
+    <div id="s2-label" class="mono">create → first command</div>
+    <div id="s2-clock" class="mono"><span id="s2-ms">0.00</span><span id="s2-unit">s</span></div>
+    <div id="s2-miss" class="mono"></div>
+    <div id="s2-line"><div id="s2-fill"></div></div>
+    <div id="s2-cap"></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const clock = { v: 0 };
+      const paint = () => {
+        document.getElementById("s2-ms").textContent = clock.v.toFixed(2);
+      };
+      tl.fromTo("#s2-label", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35, ease: "expo.out" }, 0);
+      tl.fromTo("#s2-clock", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.45, ease: "expo.out" }, 0.1);
+      tl.fromTo(clock, { v: 0 }, { v: 2.1, duration: 4.2, ease: "power1.in", onUpdate: paint, immediateRender: true }, 0.2);
+      tl.fromTo("#s2-fill", { width: "0%" }, { width: "100%", duration: 4.2, ease: "power1.in" }, 0.2);
+      JX.scramble(tl, "#s2-miss", "Modal median 376 ms · still waiting", 1.2, 0.4);
+      JX.scramble(tl, "#s2-miss", "E2B median 793 ms · still waiting", 2.4, 0.4);
+      JX.scramble(tl, "#s2-cap", "The model already moved on.", 3.2, 0.45);
+      tl.to(["#s2-label", "#s2-clock", "#s2-miss", "#s2-line", "#s2-cap"], { opacity: 0, duration: 0.18, ease: "power3.in" }, 4.78);
+      window.__timelines["s2"] = tl;
+    })();
+  </script>
+</template>

@@ -5,3 +5,5 @@ dist
 /var
 .vercel
 .env*.local
+launch/videos/**/.hyperframes/
+launch/videos/**/.hyperframes/

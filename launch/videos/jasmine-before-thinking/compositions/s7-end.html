@@ -1,0 +1,51 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Geist", sans-serif; color: #f4f5f0; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    #s7-mark { position: absolute; left: 620px; top: 160px; width: 200px; height: 200px; }
+    #s7-name { position: absolute; left: 840px; top: 210px; font-size: 110px; font-weight: 600; letter-spacing: -0.045em; }
+    #s7-cmd {
+      position: absolute; left: 280px; top: 460px; width: 1360px; padding: 36px 44px;
+      border-radius: 18px; border: 2px solid rgba(244,245,240,0.14); background: #0c0e0c;
+      font-size: 36px; white-space: pre;
+    }
+    #s7-cmd .p { color: #a6e86b; }
+    #s7-url { position: absolute; left: 0; right: 0; top: 620px; text-align: center; font-size: 56px; font-weight: 500; letter-spacing: -0.02em; }
+    #s7-tag { position: absolute; left: 0; right: 0; top: 720px; text-align: center; font-size: 32px; color: #6b7068; }
+  </style>
+  <div id="root" data-composition-id="s7" data-width="1920" data-height="1080">
+    <svg id="s7-mark" viewBox="0 0 24 24">
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <ellipse class="pt" cx="12" cy="6.2" rx="2.6" ry="5.2" fill="#f4f5f0"/>
+      <circle class="ctr" cx="12" cy="12" r="1.7" fill="#a6e86b"/>
+    </svg>
+    <div id="s7-name">Jasmine</div>
+    <div id="s7-cmd" class="mono"><span class="p">$</span> curl -fsSL tryjasmine.dev/install | sudo sh</div>
+    <div id="s7-url">tryjasmine.dev</div>
+    <div id="s7-tag" class="mono">sandboxes for AI agents · ready in 100 ms</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.set(["#s7-name", "#s7-cmd", "#s7-url", "#s7-tag"], { opacity: 0 }, 0);
+      gsap.utils.toArray("#s7-mark .pt").forEach((p, i) => {
+        tl.fromTo(p, { rotation: i * 72 - 120, scale: 0, opacity: 0, svgOrigin: "12 12" },
+          { rotation: i * 72, scale: 1, opacity: 0.95, svgOrigin: "12 12", duration: 0.55, ease: "expo.out" }, 0.05 + i * 0.05);
+      });
+      tl.fromTo("#s7-mark .ctr", { scale: 0, svgOrigin: "12 12" }, { scale: 1, svgOrigin: "12 12", duration: 0.35, ease: "back.out(2)" }, 0.35);
+      tl.fromTo("#s7-name", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out" }, 0.45);
+      tl.fromTo("#s7-cmd", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }, 0.85);
+      tl.fromTo("#s7-url", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "expo.out" }, 1.2);
+      tl.fromTo("#s7-tag", { opacity: 0 }, { opacity: 1, duration: 0.35 }, 1.5);
+      // Hold for end card readability
+      tl.to("#s7-mark", { rotation: 12, duration: 4.5, ease: "none", svgOrigin: "12 12" }, 1.0);
+      window.__timelines["s7"] = tl;
+    })();
+  </script>
+</template>
