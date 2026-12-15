@@ -47,14 +47,15 @@ with Jasmine().create() as sbx:
         <ul>
           <li><strong>Hardware isolation.</strong> Each sandbox is a microVM with its own kernel, not a container sharing yours.</li>
           <li><strong>Fast, flat creates.</strong> Sandboxes restore from a snapshot of an already-booted template, so create time doesn&apos;t grow with what the image does at boot.</li>
-          <li><strong>Pause, resume and snapshot.</strong> Pause keeps memory and running processes. A snapshot becomes a template you can start copies from.</li>
+          <li><strong>Pause, resume, snapshot and checkpoint.</strong> Pause keeps memory and running processes. A snapshot becomes a template you can start copies from. A <a href="/docs/checkpoints">diff checkpoint</a> saves only changed files (kilobytes) and restores onto a fresh sandbox.</li>
           <li><strong>Internet with guard rails.</strong> DNS, HTTPS and package installs work. The cloud metadata endpoint, host services and other sandboxes are blocked.</li>
           <li><strong>Preview URLs.</strong> Any port inside a sandbox is reachable through the API.</li>
         </ul>
 
         <h2 id="next">Next</h2>
         <ul>
-          <li><a href="/docs/concepts">Concepts</a>: templates, snapshots, lifecycle and isolation.</li>
+          <li><a href="/docs/concepts">Concepts</a>: templates, snapshots, checkpoints, lifecycle and isolation.</li>
+          <li><a href="/docs/checkpoints">Diff checkpoints</a>: portable filesystem state vs pause and snapshot.</li>
           <li><a href="/docs/sdk">SDKs</a>: every method in TypeScript and Python.</li>
           <li><a href="/docs/api">HTTP API</a>: for any other language.</li>
           <li><a href="/docs/self-hosting">Self-hosting</a>: requirements, auth, sizing and operations.</li>

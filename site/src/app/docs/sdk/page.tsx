@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Code, Callout } from "@/components/docs/kit";
 import { Prose, DocTitle } from "@/components/docs/prose";
 
-export const metadata: Metadata = { title: "Python and TypeScript SDKs for AI agent sandboxes · Jasmine", description: "Create sandboxes, run commands, move files, pause, snapshot, fork, open a browser and mount S3 from Python or TypeScript. Zero dependencies.", alternates: { canonical: "/docs/sdk/" } };
+export const metadata: Metadata = { title: "Python and TypeScript SDKs for AI agent sandboxes · Jasmine", description: "Create sandboxes, run commands, move files, pause, snapshot, checkpoint, fork, open a browser and mount S3 from Python or TypeScript. Zero dependencies.", alternates: { canonical: "/docs/sdk/" } };
 
 const methods: [string, string, string][] = [
   ["new Jasmine(opts?)", "Jasmine(url=None, api_key=None)", "Client. Reads JASMINE_URL (default http://127.0.0.1:7171) and JASMINE_API_KEY."],
@@ -11,12 +11,17 @@ const methods: [string, string, string][] = [
   ["jasmine.list()", "jasmine.list()", "All sandboxes on the host."],
   ["jasmine.templates()", "jasmine.templates()", "All templates."],
   ["jasmine.buildTemplate({ name, image, vcpus?, memMib?, setup?, start?, readyPort? })", "jasmine.build_template(name, image, vcpus=2, mem_mib=1024, setup=, start=, ready_port=)", "Turn an OCI image into a template. setup runs once; start is left running in the snapshot."],
+  ["jasmine.checkpoints({ sandbox? })", "jasmine.checkpoints(sandbox=None)", "List diff checkpoints, newest first."],
+  ["jasmine.checkpoint(id)", "jasmine.checkpoint(id)", "Get one checkpoint."],
+  ["jasmine.deleteCheckpoint(id)", "jasmine.delete_checkpoint(id)", "Delete a checkpoint."],
+  ["jasmine.restore(id, { env?, labels?, key? })", "jasmine.restore(id, env=, labels=, key=)", "New sandbox from a checkpoint: base template + file diff. Processes are not restored."],
   ["sbx.exec(cmd, { env, cwd, timeoutMs, stdin })", "sbx.exec(cmd, env=, cwd=, timeout_ms=, stdin=)", "Run a command. A string goes through /bin/sh -c; an array is exec'd directly."],
   ["sbx.files.write(path, data, { mode })", "sbx.write_file(path, data, mode=None)", "Write a file (string or bytes)."],
   ["sbx.files.read(path) / readText(path)", "sbx.read_file(path)", "Read a file."],
   ["sbx.pause()", "sbx.pause()", "Suspend to disk, keeping memory and processes. The next call resumes it."],
   ["sbx.resume()", "sbx.resume()", "Resume explicitly."],
   ["sbx.snapshot()", "sbx.snapshot()", "Save memory, files and processes as a new template."],
+  ["sbx.checkpoint()", "sbx.checkpoint()", "Diff checkpoint: files changed since the template (KBs). Use jasmine.restore(ck.id) to replay."],
   ["sbx.previewUrl(port, path?)", "sbx.preview_url(port, path=\"/\")", "URL that proxies to a port inside the sandbox. WebSockets work too."],
   ["sbx.cdpUrl(port = 9222)", "sbx.cdp_url(port=9222)", "WebSocket URL for the browser in a browser sandbox, for Playwright or Puppeteer."],
   ["sbx.mountS3({ bucket, path?, prefix?, endpoint?, … })", "sbx.mount_s3(bucket, path=, prefix=, endpoint=, …)", "Mount an S3 or S3-compatible bucket as a folder. Returns the path."],
@@ -53,9 +58,15 @@ console.log(r.exitCode, r.stdout, r.durationMs);
 await sbx.pause();                    // between agent turns: no CPU, state kept
 const again = await sbx.exec("ls /work");   // resumes on its own
 
-const tpl = await sbx.snapshot();     // branch point
+const tpl = await sbx.snapshot();     // branch point (keeps processes)
 const fork = await jasmine.create({ template: tpl.name });
+
+const ck = await sbx.checkpoint();    // files only, portable (see /docs/checkpoints)
+const fromCk = await jasmine.restore(ck.id);
+await jasmine.deleteCheckpoint(ck.id);
+
 await fork.delete();
+await fromCk.delete();
 await sbx.delete();
 `}</Code>
         <Code lang="python">{`
@@ -66,6 +77,12 @@ with jasmine.create() as sbx:
     sbx.write_file("/work/main.py", "print(sum(range(10)))")
     r = sbx.exec("python3 main.py", cwd="/work", timeout_ms=10_000)
     print(r.exit_code, r.stdout, r.ok)
+
+    ck = sbx.checkpoint()
+    again = jasmine.restore(ck["id"])
+    print(again.exec("python3 /work/main.py").stdout)
+    jasmine.delete_checkpoint(ck["id"])
+    again.delete()
 
     sbx.exec("python3 -m http.server 3000 >/dev/null 2>&1 &")
     print(sbx.preview_url(3000))
