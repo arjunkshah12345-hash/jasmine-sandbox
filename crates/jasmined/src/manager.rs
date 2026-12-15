@@ -10,6 +10,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::Mutex;
 
+mod checkpoint;
+pub use checkpoint::{CheckpointMeta, RestoreTimings};
+
 pub struct Config {
     pub data: PathBuf,
     pub firecracker: PathBuf,
@@ -367,6 +370,8 @@ impl Manager {
                     .await?;
                 tracing::info!(template = name, "prewarm: {}", out.stdout.trim());
             }
+            // Last write before the snapshot: what checkpoints of its sandboxes diff against.
+            checkpoint::write_manifest(&agent, name).await.context("checkpoint manifest")?;
             agent.sync().await?;
             vm.pause().await?;
             vm.snapshot(&dir.join("vm.snap"), &dir.join("mem.snap")).await?;
@@ -588,6 +593,11 @@ impl Manager {
         let (vm, _) = guard.as_ref().ok_or_else(|| anyhow::anyhow!("sandbox is paused"))?;
         if let Some(u) = vm.uid {
             crate::fc::own(&dst, u, u)?; // the VMM writes the snapshot files itself
+        }
+        // Checkpoints of sandboxes made from this snapshot (and later ones of the
+        // source) diff against it. Templates from before checkpoints can't do this.
+        if let Err(e) = checkpoint::write_manifest(&sbx.agent, &name).await {
+            tracing::warn!(sandbox = id, "snapshot without checkpoint manifest: {e:#}");
         }
         let res: Result<()> = async {
             sbx.agent.sync().await?;

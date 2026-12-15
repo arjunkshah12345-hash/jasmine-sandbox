@@ -88,6 +88,25 @@ class Jasmine:
     def templates(self) -> list:
         return self._request("GET", "/v1/templates")
 
+    def checkpoints(self, sandbox: Optional[str] = None) -> list:
+        """Diff checkpoints, newest first (optionally only those taken from one sandbox)."""
+        q = f"?sandbox={urllib.parse.quote(sandbox)}" if sandbox else ""
+        return self._request("GET", f"/v1/checkpoints{q}")
+
+    def checkpoint(self, checkpoint_id: str) -> dict:
+        return self._request("GET", f"/v1/checkpoints/{urllib.parse.quote(checkpoint_id)}")
+
+    def delete_checkpoint(self, checkpoint_id: str) -> None:
+        self._request("DELETE", f"/v1/checkpoints/{urllib.parse.quote(checkpoint_id)}")
+
+    def restore(self, checkpoint_id: str, env: Optional[dict] = None, labels: Optional[dict] = None,
+                key: Optional[str] = None) -> "Sandbox":
+        """New sandbox from a checkpoint: a fresh sandbox from its base template with the diff
+        replayed. Env and labels default to the checkpoint's. Only files are restored, not processes."""
+        body = {k: v for k, v in (("env", env), ("labels", labels), ("key", key)) if v is not None}
+        r = self._request("POST", f"/v1/checkpoints/{urllib.parse.quote(checkpoint_id)}/restore", body)
+        return Sandbox(self, r["id"], r["template"], r.get("timings"))
+
     def build_template(
         self, name: str, image: str, vcpus: int = 2, mem_mib: int = 1024, prewarm_mib: int = 256,
         setup: Optional[str] = None, start: Optional[str] = None, ready_port: Optional[int] = None,
@@ -144,6 +163,12 @@ class Sandbox:
     def snapshot(self) -> dict:
         """Snapshot this sandbox into a new template; Jasmine().create(template=t["name"]) starts copies."""
         return self.client._request("POST", f"{self._base}/snapshot")
+
+    def checkpoint(self) -> dict:
+        """Diff checkpoint: only the files this sandbox changed since its template (KBs, not a
+        memory image). Jasmine().restore(ck["id"]) replays it onto a fresh sandbox. Running
+        processes are not kept; use snapshot() for those."""
+        return self.client._request("POST", f"{self._base}/checkpoint")
 
     def mount_s3(
         self, bucket: str, path: Optional[str] = None, prefix: Optional[str] = None,

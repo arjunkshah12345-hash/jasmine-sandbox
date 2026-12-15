@@ -1,0 +1,9 @@
+[package]
+name = "jasmine-ckpt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Diff checkpoints: capture a sandbox's filesystem changes against its template and replay them elsewhere"
+
+[dependencies]
+libc.workspace = true
