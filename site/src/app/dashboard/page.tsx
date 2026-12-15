@@ -24,6 +24,7 @@ import { newKey, sha256Hex } from "@/lib/keys";
 import { INSTALL } from "@/lib/jasmine-data";
 import { CLOUD_FREE } from "@/lib/pricing";
 import { CLOUD_API, CloudPanel, balanceOf, useMonthUsage, type CloudProfile } from "./cloud";
+import { CheckpointsPanel } from "./checkpoints";
 
 type Key = { id: string; name: string; prefix: string; createdAt: Timestamp | null };
 type Access = { tier: "cloud" | "enterprise"; useCase: string; requestedAt: Timestamp | null };
@@ -129,6 +130,7 @@ function Signed({ user }: { user: User }) {
 
         <Keys uid={user.uid} keys={keys} />
         {CLOUD_API && <CloudPanel user={user} profile={profile} />}
+        {CLOUD_API && <CheckpointsPanel user={user} />}
         <Quickstart />
         {!CLOUD_API && access === null && (
           <div id="access" className="scroll-mt-20">
