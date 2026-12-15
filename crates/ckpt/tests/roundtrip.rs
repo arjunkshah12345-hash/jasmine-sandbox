@@ -170,7 +170,7 @@ fn file_replaced_by_symlink_and_large_file() {
     roundtrip(|a| {
         fs::remove_file(a.join("etc/config")).unwrap();
         symlink("/proc/self", a.join("etc/config")).unwrap();
-        let big: Vec<u8> = (0..3_000_000u32).map(|i| (i * 2654435761) as u8).collect();
+        let big: Vec<u8> = (0..3_000_000u32).map(|i| i.wrapping_mul(2654435761) as u8).collect();
         fs::write(a.join("workspace/blob.bin"), big).unwrap();
     });
 }

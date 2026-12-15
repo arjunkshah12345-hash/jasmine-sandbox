@@ -355,6 +355,25 @@ pub fn apply(root: &Path, input: impl Read) -> io::Result<Summary> {
     let mut s = Summary { base: String::from_utf8_lossy(&get_bytes(&mut r, 4096)?).into_owned(), ..Default::default() };
     // Directory times are set last: creating entries inside a directory changes its mtime.
     let mut dir_times: Vec<(PathBuf, fs::Permissions, i64, u32)> = Vec::new();
+    // Original times of every existing directory whose entries we change. A file that was
+    // edited in place keeps its parent's mtime, but restoring it recreates the entry, so
+    // put those times back at the end (unless the checkpoint carries the directory itself).
+    let mut parent_times: std::collections::HashMap<PathBuf, (i64, u32)> = std::collections::HashMap::new();
+    let mut remember = |p: &Path| {
+        let mut cur = p.parent();
+        while let Some(d) = cur {
+            if parent_times.contains_key(d) {
+                return;
+            }
+            if let Ok(m) = fs::symlink_metadata(d) {
+                if m.is_dir() {
+                    parent_times.insert(d.to_path_buf(), (m.mtime(), m.mtime_nsec() as u32));
+                    return;
+                }
+            }
+            cur = d.parent();
+        }
+    };
     loop {
         let kind = get::<1>(&mut r)?[0];
         if kind == K_END {
@@ -362,6 +381,7 @@ pub fn apply(root: &Path, input: impl Read) -> io::Result<Summary> {
         }
         let rel = get_bytes(&mut r, 1 << 16)?;
         let path = root.join(safe_rel(&rel)?);
+        remember(&path);
         if kind == K_DELETE {
             remove_any(&path)?;
             s.deleted += 1;
@@ -422,6 +442,14 @@ pub fn apply(root: &Path, input: impl Read) -> io::Result<Summary> {
                 s.symlinks += 1;
             }
             k => return Err(bad(format!("unknown entry kind {k}"))),
+        }
+    }
+    let explicit: std::collections::HashSet<PathBuf> = dir_times.iter().map(|d| d.0.clone()).collect();
+    let mut restore: Vec<(PathBuf, (i64, u32))> = parent_times.into_iter().filter(|(p, _)| !explicit.contains(p)).collect();
+    restore.sort_by_key(|(p, _)| std::cmp::Reverse(p.components().count()));
+    for (p, (s_, ns)) in restore {
+        if fs::symlink_metadata(&p).map(|m| m.is_dir()).unwrap_or(false) {
+            set_times(&p, s_, ns)?;
         }
     }
     // Deepest first, so a read-only directory never blocks its children.
