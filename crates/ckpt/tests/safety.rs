@@ -3,7 +3,7 @@
 
 use jasmine_ckpt::{apply, capture, read_manifest, write_manifest};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::PathBuf;
 
 fn tmp(tag: &str) -> PathBuf {
