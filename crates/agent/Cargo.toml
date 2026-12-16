@@ -11,5 +11,6 @@ path = "src/main.rs"
 
 [dependencies]
 jasmine-proto = { path = "../proto" }
+jasmine-ckpt = { path = "../ckpt" }
 serde_json.workspace = true
 libc.workspace = true

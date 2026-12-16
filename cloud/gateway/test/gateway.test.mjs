@@ -56,6 +56,8 @@ before(async () => {
       LIMIT_RUNNING: "3",
       LIMIT_TOTAL: "5",
       LIMIT_SNAPSHOTS: "2",
+      LIMIT_CHECKPOINTS: "2",
+      LIMIT_CHECKPOINT_BYTES: "1000000",
       TRIAL_USD: "2",
       // $36 per vCPU-hour = 1 cent per vCPU-second, so spend shows up fast.
       RATE_VCPU_HOUR: "36",
@@ -248,5 +250,96 @@ test("previews are public by sandbox ID, never wake a paused sandbox, and drop t
   await req("alice", "POST", `/v1/sandboxes/${s.id}/pause`);
   assert.equal((await fetch(`${G}/v1/sandboxes/${s.id}/ports/3000/`)).status, 409);
   assert.equal(daemon.sandboxes.get(s.id).state, "paused");
+  await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
+});
+
+test("checkpoints belong to the sandbox owner; bob cannot read restore or delete alice's", async () => {
+  const s = (await req("alice", "POST", "/v1/sandboxes", { labels: { team: "ckpt" } })).body;
+  const ck = await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`);
+  assert.equal(ck.status, 201, JSON.stringify(ck.body));
+  assert.equal(ck.body.sandbox, s.id);
+  assert.equal(ck.body.base, "default");
+  assert.equal(ck.body.labels.team, "ckpt");
+  assert.equal(ck.body.labels["jasmine.owner"], undefined, "reserved owner label is stripped");
+  assert.equal(ck.body.key, undefined, "sandbox key must not leak on checkpoint metadata");
+  assert.equal(daemon.checkpoints.get(ck.body.id).labels["jasmine.owner"], "alice");
+
+  for (const [m, p, body] of [
+    ["GET", `/v1/checkpoints/${ck.body.id}`, undefined],
+    ["DELETE", `/v1/checkpoints/${ck.body.id}`, undefined],
+    ["POST", `/v1/checkpoints/${ck.body.id}/restore`, {}],
+  ]) {
+    assert.equal((await req("bob", m, p, body)).status, 404, `${m} ${p}`);
+  }
+  assert.deepEqual((await req("bob", "GET", "/v1/checkpoints")).body, []);
+  assert.deepEqual(
+    (await req("bob", "GET", `/v1/checkpoints?sandbox=${s.id}`)).body,
+    [],
+    "filtering by alice's sandbox must not reveal her checkpoints to bob",
+  );
+
+  const listed = (await req("alice", "GET", "/v1/checkpoints")).body;
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].id, ck.body.id);
+
+  const restored = await req("alice", "POST", `/v1/checkpoints/${ck.body.id}/restore`, { labels: { from: "ckpt" } });
+  assert.equal(restored.status, 201, JSON.stringify(restored.body));
+  assert.equal(restored.body.template, "default");
+  assert.equal(daemon.sandboxes.get(restored.body.id).labels["jasmine.owner"], "alice");
+
+  // Raw archive is a jasmined route; the gateway must not proxy it (no ownership bypass).
+  assert.equal((await req("alice", "GET", `/v1/checkpoints/${ck.body.id}/archive`)).status, 404);
+
+  assert.equal((await req("alice", "DELETE", `/v1/checkpoints/${ck.body.id}`)).status, 204);
+  assert.equal((await req("alice", "GET", `/v1/checkpoints/${ck.body.id}`)).status, 404);
+  await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
+  await req("alice", "DELETE", `/v1/sandboxes/${restored.body.id}`);
+});
+
+test("per-account checkpoint limit is enforced", async () => {
+  const s = (await req("alice", "POST", "/v1/sandboxes", {})).body;
+  assert.equal((await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`)).status, 201);
+  assert.equal((await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`)).status, 201);
+  const over = await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`);
+  assert.equal(over.status, 429);
+  assert.match(over.body.error, /2 checkpoints/);
+  const ids = (await req("alice", "GET", "/v1/checkpoints")).body.map((c) => c.id);
+  for (const id of ids) await req("alice", "DELETE", `/v1/checkpoints/${id}`);
+  await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
+});
+
+test("checkpoint storage limit: an oversized checkpoint is refused and not kept", async () => {
+  const s = (await req("alice", "POST", "/v1/sandboxes", {})).body;
+  await req("alice", "POST", `/v1/sandboxes/${s.id}/exec`, { cmd: "grow 999990" });
+  const big = await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`);
+  assert.equal(big.status, 413);
+  assert.match(big.body.error, /storage limit/);
+  assert.equal((await req("alice", "GET", "/v1/checkpoints")).body.length, 0, "the oversized checkpoint was deleted");
+  await req("alice", "POST", `/v1/sandboxes/${s.id}/exec`, { cmd: "grow 0" });
+  assert.equal((await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`)).status, 201, "small checkpoints still fit");
+  for (const c of (await req("alice", "GET", "/v1/checkpoints")).body) await req("alice", "DELETE", `/v1/checkpoints/${c.id}`);
+  await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
+});
+
+test("console checkpoint routes require a Firebase ID token and keep ownership", async () => {
+  const s = (await req("alice", "POST", "/v1/sandboxes", {})).body;
+  const ck = (await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`)).body;
+
+  assert.equal((await fetch(`${G}/console/checkpoints`)).status, 401);
+  const bad = await fetch(`${G}/console/checkpoints`, { headers: { authorization: "Bearer not-a-token" } });
+  assert.equal(bad.status, 401);
+
+  const ok = await fetch(`${G}/console/checkpoints`, { headers: { authorization: "Bearer dev:alice:alice@example.com" } });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json())[0].id, ck.id);
+
+  const bob = await fetch(`${G}/console/checkpoints/${ck.id}`, { headers: { authorization: "Bearer dev:bob:bob@example.com" } });
+  assert.equal(bob.status, 404);
+
+  // Archive is not on the console allowlist either.
+  const arch = await fetch(`${G}/console/checkpoints/${ck.id}/archive`, { headers: { authorization: "Bearer dev:alice:alice@example.com" } });
+  assert.equal(arch.status, 404);
+
+  await req("alice", "DELETE", `/v1/checkpoints/${ck.id}`);
   await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
 });

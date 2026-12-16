@@ -31,7 +31,9 @@ with Jasmine().create() as sbx:
 ```
 
 API: `POST /v1/sandboxes`, `POST /v1/sandboxes/{id}/exec`, `GET|PUT /v1/sandboxes/{id}/files?path=`,
-`DELETE /v1/sandboxes/{id}`, `GET|POST /v1/templates`. Optional bearer auth via `JASMINE_API_KEY`.
+`DELETE /v1/sandboxes/{id}`, `POST /v1/sandboxes/{id}/checkpoint`, `GET|DELETE /v1/checkpoints[/{id}]`,
+`GET /v1/checkpoints/{id}/archive`, `POST /v1/checkpoints/{id}/restore`, `GET|POST /v1/templates`.
+Optional bearer auth via `JASMINE_API_KEY`. Diff checkpoints: see [docs](https://tryjasmine.dev/docs/checkpoints/).
 
 ## Browser sandboxes
 

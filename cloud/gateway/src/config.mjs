@@ -45,9 +45,11 @@ export const config = {
     monthlySpendUsd: num("LIMIT_MONTHLY_SPEND_USD", 0),
     createsPerMinute: num("LIMIT_CREATES_PER_MINUTE", 120),
     snapshots: num("LIMIT_SNAPSHOTS", 50),
+    checkpoints: num("LIMIT_CHECKPOINTS", 500),
+    checkpointBytes: num("LIMIT_CHECKPOINT_BYTES", 20 * 2 ** 30), // stored checkpoint archives, all together
   },
   // Until the first top-up an account is on the trial and gets less.
-  trialLimits: { running: num("TRIAL_LIMIT_RUNNING", 2), total: num("TRIAL_LIMIT_TOTAL", 5), maxVcpus: 4, maxMemMib: 8192, snapshots: 3 },
+  trialLimits: { running: num("TRIAL_LIMIT_RUNNING", 2), total: num("TRIAL_LIMIT_TOTAL", 5), maxVcpus: 4, maxMemMib: 8192, snapshots: 3, checkpoints: num("TRIAL_LIMIT_CHECKPOINTS", 50), checkpointBytes: num("TRIAL_LIMIT_CHECKPOINT_BYTES", 2 ** 30) },
   // Sandboxes stop by themselves so a forgotten loop can't run up a bill.
   timeoutDefaultS: num("TIMEOUT_DEFAULT_S", free ? 900 : 3600),
   timeoutMinS: num("TIMEOUT_MIN_S", 10),

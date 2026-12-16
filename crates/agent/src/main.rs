@@ -27,6 +27,10 @@ fn main() {
             std::process::exit(fuse::main(&args));
         }
     }
+    // `/.jasmine/agent checkpoint ...`: diff checkpoints, run by the host via exec.
+    if std::process::id() != 1 && args.get(1).map(String::as_str) == Some("checkpoint") {
+        std::process::exit(jasmine_ckpt::cli(&args[2..]));
+    }
     // SAFETY: single-threaded at this point.
     unsafe { BOOT = Some(Instant::now()) };
     if std::process::id() == 1 {

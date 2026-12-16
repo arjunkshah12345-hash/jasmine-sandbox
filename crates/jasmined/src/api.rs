@@ -50,6 +50,11 @@ pub fn router(mgr: Arc<Manager>, api_key: Option<String>) -> Router {
         .route("/v1/sandboxes/{id}/pause", post(pause))
         .route("/v1/sandboxes/{id}/resume", post(resume))
         .route("/v1/sandboxes/{id}/snapshot", post(snapshot))
+        .route("/v1/sandboxes/{id}/checkpoint", post(checkpoint))
+        .route("/v1/checkpoints", get(list_checkpoints))
+        .route("/v1/checkpoints/{id}", get(get_checkpoint).delete(delete_checkpoint))
+        .route("/v1/checkpoints/{id}/archive", get(checkpoint_archive))
+        .route("/v1/checkpoints/{id}/restore", post(restore_checkpoint))
         .route("/v1/sandboxes/{id}/ports/{port}", axum::routing::any(preview_root))
         .route("/v1/sandboxes/{id}/ports/{port}/", axum::routing::any(preview_root))
         .route("/v1/sandboxes/{id}/ports/{port}/{*rest}", axum::routing::any(preview))
@@ -179,6 +184,62 @@ async fn resume(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult
 async fn snapshot(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<impl IntoResponse> {
     st.mgr.get(&id).await.ok_or_else(not_found)?;
     Ok((StatusCode::CREATED, Json(st.mgr.snapshot(&id).await?)))
+}
+
+fn ckpt_not_found() -> ApiError {
+    ApiError(StatusCode::NOT_FOUND, "checkpoint not found".into())
+}
+
+/// Template too old for checkpoints → 409, so clients can tell it apart from a crash.
+fn ckpt_error(e: anyhow::Error) -> ApiError {
+    let msg = format!("{e:#}");
+    if msg.contains("rebuild it") {
+        ApiError(StatusCode::CONFLICT, msg)
+    } else if msg.contains("not found") {
+        ApiError(StatusCode::NOT_FOUND, msg)
+    } else if msg.contains("already exists") {
+        ApiError(StatusCode::CONFLICT, msg)
+    } else {
+        ApiError(StatusCode::INTERNAL_SERVER_ERROR, msg)
+    }
+}
+
+async fn checkpoint(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<impl IntoResponse> {
+    st.mgr.get(&id).await.ok_or_else(not_found)?;
+    Ok((StatusCode::CREATED, Json(st.mgr.checkpoint(&id).await.map_err(ckpt_error)?)))
+}
+
+/// `GET /v1/checkpoints?sandbox=sbx_...`
+async fn list_checkpoints(State(st): State<AppState>, Query(q): Query<BTreeMap<String, String>>) -> impl IntoResponse {
+    Json(st.mgr.checkpoints(q.get("sandbox").map(String::as_str)))
+}
+
+async fn get_checkpoint(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<impl IntoResponse> {
+    st.mgr.get_checkpoint(&id).map(Json).ok_or_else(ckpt_not_found)
+}
+
+async fn checkpoint_archive(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<impl IntoResponse> {
+    let data = st.mgr.checkpoint_archive(&id).ok_or_else(ckpt_not_found)?;
+    Ok(([(header::CONTENT_TYPE, "application/octet-stream")], data))
+}
+
+async fn delete_checkpoint(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<StatusCode> {
+    if st.mgr.delete_checkpoint(&id) {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ckpt_not_found())
+    }
+}
+
+async fn restore_checkpoint(State(st): State<AppState>, Path(id): Path<String>, body: Option<Json<CreateOpts>>) -> ApiResult<impl IntoResponse> {
+    let opts = body.map(|b| b.0).unwrap_or_default();
+    let t = Instant::now();
+    let (sbx, timings) = st.mgr.restore_checkpoint(&id, opts).await.map_err(ckpt_error)?;
+    let mut v = serde_json::to_value(sbx.info()).unwrap();
+    v["checkpoint"] = json!(id);
+    v["timings"] = serde_json::to_value(&timings).unwrap();
+    v["timings"]["restore_total_ms"] = json!(t.elapsed().as_secs_f64() * 1000.0);
+    Ok((StatusCode::CREATED, Json(v)))
 }
 
 async fn get_template(State(st): State<AppState>, Path(name): Path<String>) -> ApiResult<impl IntoResponse> {

@@ -22,6 +22,7 @@ jobs:
         run: |
           rustup target add x86_64-unknown-linux-musl
           cargo test -q -p jasmine-proto
+          cargo test -q -p jasmine-ckpt
           cargo build -q --release -p jasmine-agent --target x86_64-unknown-linux-musl
           cargo build -q --release -p jasmined
           ls -la target/x86_64-unknown-linux-musl/release/jasmine-agent target/release/jasmined
@@ -45,6 +46,8 @@ jobs:
           (cd sdk/typescript && npm install --silent --no-audit --no-fund && npm run --silent build)
           node sdk/smoke.mjs
           python3 sdk/smoke.py
+      - name: Diff checkpoints (capture, restore onto a fresh sandbox, filesystems must match)
+        run: node sdk/checkpoint-smoke.mjs
       - name: S3 mounts (against an S3 server in its own network namespace)
         run: |
           # rclone serve s3 stands in for S3, reached through the host like the internet.

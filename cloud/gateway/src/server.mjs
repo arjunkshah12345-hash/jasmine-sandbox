@@ -3,7 +3,7 @@
 // Same API as a self-hosted jasmined, so the SDKs work unchanged with
 // JASMINE_URL=https://api.tryjasmine.dev. On top of the daemon it adds:
 //   - per-user API keys (the ones made on the dashboard)
-//   - ownership: every sandbox and snapshot belongs to one account
+//   - ownership: every sandbox, snapshot and checkpoint belongs to one account
 //   - limits, timeouts, and prepaid credit (a free trial, then top-ups)
 // Building templates from arbitrary images is not offered on shared hosts.
 
@@ -33,15 +33,18 @@ async function authenticate(req) {
     hit = { account: await store.accountByKey(hash), at: Date.now() };
     keyCache.set(hash, hit);
   }
-  let a = hit.account;
-  if (!a) throw new HttpError(401, "missing or invalid API key (create one at tryjasmine.dev/dashboard)");
+  if (!hit.account) throw new HttpError(401, "missing or invalid API key (create one at tryjasmine.dev/dashboard)");
+  hit.account = await activate(hit.account);
+  return hit.account;
+}
+
+async function activate(a) {
   if (a.suspended) throw new HttpError(403, "this account is suspended. Email support@tryjasmine.dev.");
   if (!a.trialGranted && !config.free) {
     // First Cloud request from this account: grant the one-time trial credit.
     await store.grantTrial(a.uid);
     meter.balances.delete(a.uid);
     a = { ...a, trialGranted: true };
-    hit.account = a;
   }
   return a;
 }
@@ -101,6 +104,74 @@ const isSnapshot = (name) => typeof name === "string" && name.startsWith("snap_"
 
 // ---------- routes ----------
 
+/** The user's labels plus the reserved ones the gateway owns (owner, timeout). */
+function sandboxLabels(a, body, userLabels) {
+  const timeout = Math.min(Math.max(Number(body.timeout ?? config.timeoutDefaultS), config.timeoutMinS), config.timeoutMaxS);
+  const labels = Object.fromEntries(Object.entries(userLabels ?? {}).filter(([k]) => !String(k).startsWith(RESERVED)));
+  labels[OWNER] = a.uid;
+  labels[EXPIRES] = String(nowS() + timeout);
+  labels[ON_TIMEOUT] = body.on_timeout === "pause" ? "pause" : "delete";
+  return labels;
+}
+
+// Checkpoints live on the host that took them (next to their base template) and
+// carry the source sandbox's labels, so the owner label says whose they are.
+const ownsCheckpoint = (a, c) => c?.labels?.[OWNER] === a.uid;
+
+async function allCheckpoints(a, sandbox) {
+  const q = sandbox ? `?sandbox=${encodeURIComponent(sandbox)}` : "";
+  const lists = await Promise.all(
+    hosts().map((h) =>
+      call(h, "GET", `/v1/checkpoints${q}`, undefined, 10_000)
+        .then((r) => (Array.isArray(r.body) ? r.body.map((c) => ({ c, h })) : []))
+        .catch(() => []),
+    ),
+  );
+  return lists.flat().filter(({ c }) => ownsCheckpoint(a, c));
+}
+
+async function ownedCheckpoint(a, id) {
+  if (!/^ckpt_[0-9a-f]+$/.test(id ?? "")) throw new HttpError(404, "checkpoint not found");
+  const found = await Promise.all(
+    hosts().map((h) =>
+      call(h, "GET", `/v1/checkpoints/${id}`, undefined, 10_000)
+        .then((r) => (r.status === 200 && ownsCheckpoint(a, r.body) ? { c: r.body, h } : null))
+        .catch(() => null),
+    ),
+  );
+  const hit = found.find(Boolean);
+  if (!hit) throw new HttpError(404, "checkpoint not found");
+  return hit;
+}
+
+const fmtBytes = (n) => (n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GiB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MiB` : `${Math.ceil(n / 1024)} KiB`);
+
+const cleanCheckpoint = (a, c) => {
+  const { key: _key, ...rest } = c;
+  return { ...rest, labels: Object.fromEntries(Object.entries(c.labels ?? {}).filter(([k]) => !k.startsWith(RESERVED))) };
+};
+
+async function restoreCheckpoint(a, id, req, res) {
+  const body = await readJson(req);
+  rateLimit(a);
+  await requireCompute(a);
+  const { c, h } = await ownedCheckpoint(a, id);
+  const r = await call(
+    h,
+    "POST",
+    `/v1/checkpoints/${id}/restore`,
+    {
+      key: body.key ? `${a.uid}:${body.key}` : undefined,
+      labels: sandboxLabels(a, body, body.labels ?? cleanCheckpoint(a, c).labels),
+      env: body.env,
+    },
+    600_000,
+  );
+  if (r.status === 201) meter.track(r.body, h.id);
+  if (r.status === 409 && body.key) r.body = { error: `a sandbox with key ${JSON.stringify(body.key)} already exists` };
+  send(res, r.status, clean(a, r.body));
+}
+
 async function createSandbox(a, req, res) {
   const body = await readJson(req);
   rateLimit(a);
@@ -115,16 +186,10 @@ async function createSandbox(a, req, res) {
     h = meter.pickHost();
     if (!h) throw new HttpError(503, "no capacity right now; try again shortly");
   }
-  const timeout = Math.min(Math.max(Number(body.timeout ?? config.timeoutDefaultS), config.timeoutMinS), config.timeoutMaxS);
-  const onTimeout = body.on_timeout === "pause" ? "pause" : "delete";
-  const labels = Object.fromEntries(Object.entries(body.labels ?? {}).filter(([k]) => !String(k).startsWith(RESERVED)));
-  labels[OWNER] = a.uid;
-  labels[EXPIRES] = String(nowS() + timeout);
-  labels[ON_TIMEOUT] = onTimeout;
   const r = await call(h, "POST", "/v1/sandboxes", {
     template,
     key: body.key ? `${a.uid}:${body.key}` : undefined,
-    labels,
+    labels: sandboxLabels(a, body, body.labels),
     env: body.env,
     cpu: body.cpu,
     memory_mib: body.memory_mib,
@@ -188,8 +253,8 @@ async function me(a, res) {
 }
 const round = (x) => Math.round(x * 1e4) / 1e4;
 
-async function api(req, res, url) {
-  const a = await authenticate(req);
+async function api(req, res, url, account) {
+  const a = account ?? (await authenticate(req));
   const p = url.pathname.split("/").filter(Boolean); // ["v1", ...]
   const m = req.method;
 
@@ -217,6 +282,23 @@ async function api(req, res, url) {
     }
   }
 
+  if (p[1] === "checkpoints") {
+    if (p.length === 2 && m === "GET") {
+      const all = await allCheckpoints(a, url.searchParams.get("sandbox"));
+      all.sort((x, y) => y.c.created_unix - x.c.created_unix);
+      return send(res, 200, all.map(({ c }) => cleanCheckpoint(a, c)));
+    }
+    if (p.length === 4 && p[3] === "restore" && m === "POST") return restoreCheckpoint(a, p[2], req, res);
+    if (p.length === 3) {
+      const { c, h } = await ownedCheckpoint(a, p[2]);
+      if (m === "GET") return send(res, 200, cleanCheckpoint(a, c));
+      if (m === "DELETE") {
+        const r = await call(h, "DELETE", `/v1/checkpoints/${p[2]}`);
+        return send(res, r.status === 404 ? 204 : r.status, r.status < 300 || r.status === 404 ? undefined : r.body);
+      }
+    }
+  }
+
   if (p[1] === "sandboxes") {
     if (p.length === 2 && m === "POST") return createSandbox(a, req, res);
     if (p.length === 2 && m === "GET") return listSandboxes(a, url, res);
@@ -237,7 +319,7 @@ async function api(req, res, url) {
       if (r.status < 300) Object.assign(s, { state: "paused", pausedSince: nowS() });
       return send(res, r.status, r.body);
     }
-    if (s.state === "paused" && ["resume", "exec", "files", "snapshot", "mounts"].includes(rest[0])) {
+    if (s.state === "paused" && ["resume", "exec", "files", "snapshot", "checkpoint", "mounts"].includes(rest[0])) {
       // These wake a paused sandbox, so they need room under the limits.
       await requireCompute(a, { resuming: true });
     }
@@ -258,6 +340,21 @@ async function api(req, res, url) {
       }
       return send(res, r.status, r.status < 300 ? { ...r.body, source_sandbox: undefined } : r.body);
     }
+    if (rest[0] === "checkpoint" && m === "POST") {
+      const mine = await allCheckpoints(a);
+      const lim = limitsOf(a);
+      if (mine.length >= lim.checkpoints) throw new HttpError(429, `limit of ${lim.checkpoints} checkpoints reached; delete one`);
+      const used = mine.reduce((t, { c }) => t + (c.bytes ?? 0), 0);
+      if (used >= lim.checkpointBytes) throw new HttpError(429, `checkpoint storage limit of ${fmtBytes(lim.checkpointBytes)} reached; delete some`);
+      const r = await call(h, "POST", `/v1/sandboxes/${s.id}/checkpoint`, undefined, 600_000);
+      if (r.status < 300) Object.assign(s, { state: "running", pausedSince: null });
+      // The size is known only after capture: drop a checkpoint that would go over the limit.
+      if (r.status < 300 && used + (r.body?.bytes ?? 0) > lim.checkpointBytes) {
+        await call(h, "DELETE", `/v1/checkpoints/${r.body.id}`).catch(() => {});
+        throw new HttpError(413, `this checkpoint (${fmtBytes(r.body.bytes)}) would exceed your checkpoint storage limit of ${fmtBytes(lim.checkpointBytes)} (${fmtBytes(used)} used); delete some first`);
+      }
+      return send(res, r.status, r.status < 300 ? cleanCheckpoint(a, r.body) : r.body);
+    }
     if (["exec", "files", "mounts"].includes(rest[0])) {
       Object.assign(s, { state: "running", pausedSince: null });
       return pipe(h, req, res, url.pathname + url.search);
@@ -271,7 +368,7 @@ async function api(req, res, url) {
 const CORS = {
   "access-control-allow-origin": config.stripe.siteUrl,
   "access-control-allow-headers": "authorization, content-type",
-  "access-control-allow-methods": "POST, GET, OPTIONS",
+  "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
   "access-control-max-age": "600",
 };
 
@@ -308,6 +405,39 @@ async function billingRoute(req, res, url) {
   throw new HttpError(404, "not found");
 }
 
+// ---------- console (the dashboard's sandbox and checkpoint views, Firebase ID token) ----------
+
+// Same handlers, ownership and limits as /v1, for the routes the dashboard needs.
+const CONSOLE = [
+  ["GET", /^\/v1\/me$/],
+  ["GET", /^\/v1\/sandboxes$/],
+  ["DELETE", /^\/v1\/sandboxes\/[^/]+$/],
+  ["POST", /^\/v1\/sandboxes\/[^/]+\/checkpoint$/],
+  ["GET", /^\/v1\/checkpoints$/],
+  ["GET", /^\/v1\/checkpoints\/[^/]+$/],
+  ["DELETE", /^\/v1\/checkpoints\/[^/]+$/],
+  ["POST", /^\/v1\/checkpoints\/[^/]+\/restore$/],
+];
+
+async function consoleRoute(req, res, url) {
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, CORS);
+    return res.end();
+  }
+  for (const [k, v] of Object.entries(CORS)) res.setHeader(k, v);
+  const path = url.pathname.replace(/^\/console\//, "/v1/");
+  if (!CONSOLE.some(([m, re]) => m === req.method && re.test(path))) throw new HttpError(404, "not found");
+  const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+  let user;
+  try {
+    user = await store.verifyIdToken(token);
+  } catch {
+    throw new HttpError(401, "sign in again");
+  }
+  const a = await activate((await store.accountByUid(user.uid)) ?? { uid: user.uid });
+  return api(req, res, new URL(path + url.search, url), a);
+}
+
 // ---------- previews ----------
 
 // /v1/sandboxes/{id}/ports/{port}/... is public so it opens in a browser: the
@@ -335,6 +465,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === "/healthz") return send(res, 200, { ok: true, hosts: Object.fromEntries(meter.hostUp) });
     if (url.pathname.startsWith("/billing/")) return await billingRoute(req, res, url);
+    if (url.pathname.startsWith("/console/")) return await consoleRoute(req, res, url);
     if (PREVIEW.test(url.pathname)) return previewRoute(req, res, url);
     if (url.pathname.startsWith("/v1/")) return await api(req, res, url);
     throw new HttpError(404, "not found");
@@ -342,7 +473,7 @@ const server = http.createServer(async (req, res) => {
     const status = e instanceof HttpError ? e.status : 500;
     if (status === 500) console.error(req.method, url.pathname, e);
     if (res.headersSent) return res.destroy();
-    const cors = url.pathname.startsWith("/billing/") ? CORS : {};
+    const cors = url.pathname.startsWith("/billing/") || url.pathname.startsWith("/console/") ? CORS : {};
     send(res, status, { error: status === 500 ? "internal error" : e.message, ...(e.extra ?? {}) }, cors);
   }
 });

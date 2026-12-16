@@ -55,6 +55,26 @@ export interface TemplateInfo {
   built_unix: number;
 }
 
+/** A diff checkpoint: the files a sandbox changed since its template, not its memory. */
+export interface CheckpointInfo {
+  id: string;
+  /** Sandbox it was taken from (may no longer exist). */
+  sandbox: string;
+  /** Template the diff applies to. */
+  base: string;
+  created_unix: number;
+  /** Stored size, metadata included. */
+  bytes: number;
+  files: number;
+  dirs: number;
+  symlinks: number;
+  deleted: number;
+  content_bytes: number;
+  capture_ms: number;
+  env: Record<string, string>;
+  labels: Record<string, string>;
+}
+
 export class JasmineError extends Error {
   constructor(
     message: string,
@@ -118,6 +138,32 @@ export class Jasmine {
 
   async templates(): Promise<TemplateInfo[]> {
     return this.request("GET", "/v1/templates");
+  }
+
+  /** Diff checkpoints, newest first (optionally only those taken from one sandbox). */
+  async checkpoints(opts: { sandbox?: string } = {}): Promise<CheckpointInfo[]> {
+    const q = opts.sandbox ? `?sandbox=${encodeURIComponent(opts.sandbox)}` : "";
+    return this.request("GET", `/v1/checkpoints${q}`);
+  }
+
+  async checkpoint(id: string): Promise<CheckpointInfo> {
+    return this.request("GET", `/v1/checkpoints/${encodeURIComponent(id)}`);
+  }
+
+  async deleteCheckpoint(id: string): Promise<void> {
+    await this.request("DELETE", `/v1/checkpoints/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * New sandbox from a checkpoint: a fresh sandbox from its base template with the diff replayed.
+   * Env and labels default to the checkpoint's. Processes are not restored, only files.
+   */
+  async restore(
+    checkpointId: string,
+    opts: { env?: Record<string, string>; labels?: Record<string, string>; key?: string } = {},
+  ): Promise<Sandbox> {
+    const r = await this.request("POST", `/v1/checkpoints/${encodeURIComponent(checkpointId)}/restore`, opts);
+    return new Sandbox(this, r.id, r.template, r.timings);
   }
 
   /** Build a template from an OCI image (boots it once and snapshots it). */
@@ -204,6 +250,14 @@ export class Sandbox {
   /** Snapshot this sandbox (memory, files, processes) into a new template; `create({ template: t.name })` starts copies. */
   async snapshot(): Promise<TemplateInfo> {
     return this.client.request("POST", `${this.base}/snapshot`);
+  }
+
+  /**
+   * Diff checkpoint: saves only the files this sandbox changed since its template (KBs, not a memory image).
+   * `client.restore(ck.id)` replays it onto a fresh sandbox. Running processes are not kept; use `snapshot()` for those.
+   */
+  async checkpoint(): Promise<CheckpointInfo> {
+    return this.client.request("POST", `${this.base}/checkpoint`);
   }
 
   /**

@@ -10,6 +10,8 @@ const limits: [string, string, string][] = [
   ["Sandboxes in total (running + paused)", "5", "100"],
   ["Largest sandbox", "4 vCPU · 8 GiB", "8 vCPU · 16 GiB"],
   ["Saved snapshots", "3", "50"],
+  ["Diff checkpoints", "50", "500"],
+  ["Checkpoint storage (all checkpoints together)", "1 GiB", "20 GiB"],
   ["Starts per minute", "120", "120"],
 ];
 
