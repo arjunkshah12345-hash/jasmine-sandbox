@@ -243,6 +243,12 @@ pub fn capture(root: &Path, manifest: &Manifest, out: &mut impl Write) -> io::Re
                 }
             };
             let len = md.len();
+            if len > MAX_FILE {
+                return Err(bad(format!(
+                    "{} is {len} bytes; a checkpoint holds files up to {MAX_FILE} bytes. Move it out of the sandbox's disk (an S3 mount or the template) and checkpoint again",
+                    String::from_utf8_lossy(rel)
+                )));
+            }
             w.write_all(&[K_FILE])?;
             put_bytes(&mut w, rel)?;
             put_meta(&mut w, md)?;
@@ -301,6 +307,30 @@ fn get_bytes(r: &mut impl Read, max: usize) -> io::Result<Vec<u8>> {
     let mut v = vec![0u8; n];
     r.read_exact(&mut v)?;
     Ok(v)
+}
+
+/// Largest single file a checkpoint may carry. Bigger files belong in an image or a mount.
+pub const MAX_FILE: u64 = 1 << 30;
+
+/// Refuse any entry whose parent directories include a symlink. Capture never walks through
+/// symlinks, so a real checkpoint cannot contain such a path; a crafted one could use it to
+/// write or delete outside `root` (or into a reserved path) via a link it created earlier.
+fn no_symlink_ancestors(root: &Path, rel: &Path) -> io::Result<()> {
+    let mut cur = root.to_path_buf();
+    if let Some(parent) = rel.parent() {
+        for c in parent.components() {
+            cur.push(c);
+            match fs::symlink_metadata(&cur) {
+                Ok(m) if m.file_type().is_symlink() => {
+                    return Err(bad(format!("checkpoint path goes through a symlink: {:?}", rel)));
+                }
+                Ok(_) => {}
+                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A checkpoint path must be relative and stay inside the root.
@@ -380,7 +410,9 @@ pub fn apply(root: &Path, input: impl Read) -> io::Result<Summary> {
             break;
         }
         let rel = get_bytes(&mut r, 1 << 16)?;
-        let path = root.join(safe_rel(&rel)?);
+        let rel = safe_rel(&rel)?;
+        no_symlink_ancestors(root, rel)?;
+        let path = root.join(rel);
         remember(&path);
         if kind == K_DELETE {
             remove_any(&path)?;
@@ -393,6 +425,9 @@ pub fn apply(root: &Path, input: impl Read) -> io::Result<Summary> {
         let mt_s = i64::from_le_bytes(get(&mut r)?);
         let mt_ns = u32::from_le_bytes(get(&mut r)?);
         let len = u64::from_le_bytes(get(&mut r)?);
+        if kind == K_FILE && len > MAX_FILE {
+            return Err(bad(format!("file too large for a checkpoint ({len} bytes; max {MAX_FILE})")));
+        }
         if let Some(parent) = path.parent() {
             if !parent.is_dir() {
                 remove_any(parent)?;
