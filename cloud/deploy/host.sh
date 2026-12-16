@@ -6,7 +6,8 @@
 # Optional: LISTEN_IP (default: this machine's first private IPv4, else 127.0.0.1
 # for a single box that also runs the gateway), TEMPLATES ("name=image ..."),
 # BROWSER_TEMPLATE (1 = also build the Chromium "browser" template; default 1),
-# JASMINE_VERSION (release tag; must include --vm-uid-base, and --start for the browser template).
+# JASMINE_VERSION (release tag; must include --vm-uid-base, and --start for the browser template),
+# NO_EGRESS (1 = sandboxes get no internet; for a home connection or a donated box; needs v0.1.3+).
 set -eu
 : "${HOST_KEY:?set HOST_KEY to the same value as JASMINE_HOST_KEY on the gateway}"
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
@@ -26,6 +27,7 @@ JASMINE_LISTEN=$LISTEN_IP:7171
 # Each microVM's VMM runs as an unprivileged uid, never root.
 JASMINE_VM_UID_BASE=900000
 JASMINE_NET_POOL=64
+JASMINE_NO_EGRESS=${NO_EGRESS:-0}
 ENV
 
 for t in $TEMPLATES; do

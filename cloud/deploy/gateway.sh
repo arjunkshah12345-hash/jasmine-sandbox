@@ -8,10 +8,13 @@
 # FREE=1 runs the free community tier: no balance, no payments, trial limits for everyone
 # (leave the STRIPE_* variables unset).
 #
+# Without DOMAIN, Caddy is skipped and the gateway only listens on port 8080, for a tunnel
+# (Tailscale Funnel, Cloudflare Tunnel) that terminates TLS in front of it.
+#
 # Run from a checkout of the repo (it installs ../gateway). Point DOMAIN's DNS
 # A record at this machine first so Caddy can get a certificate.
 set -eu
-: "${DOMAIN:?}" "${HOSTS:?}" "${HOST_KEY:?}" "${FIREBASE_SA:?path to a Firebase service-account JSON}"
+: "${HOSTS:?}" "${HOST_KEY:?}" "${FIREBASE_SA:?path to a Firebase service-account JSON}"
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 
@@ -19,7 +22,7 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y nodejs
 fi
-command -v caddy >/dev/null || apt-get install -y caddy
+[ -z "${DOMAIN:-}" ] || command -v caddy >/dev/null || apt-get install -y caddy
 
 id jasmine-gw >/dev/null 2>&1 || useradd --system --home /opt/jasmine-gateway --shell /usr/sbin/nologin jasmine-gw
 rm -rf /opt/jasmine-gateway && cp -r "$HERE/../gateway" /opt/jasmine-gateway
@@ -62,6 +65,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 UNIT
 
+if [ -n "${DOMAIN:-}" ]; then
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
   reverse_proxy 127.0.0.1:8080 {
@@ -69,9 +73,12 @@ $DOMAIN {
   }
 }
 CADDY
+fi
 
 systemctl daemon-reload
 systemctl enable --now jasmine-gateway
-systemctl restart jasmine-gateway caddy
+systemctl restart jasmine-gateway
+[ -z "${DOMAIN:-}" ] || systemctl restart caddy
 sleep 2
-curl -fsS http://127.0.0.1:8080/healthz && echo && echo "gateway up: https://$DOMAIN"
+URL=${DOMAIN:+https://$DOMAIN}
+curl -fsS http://127.0.0.1:8080/healthz && echo && echo "gateway up: ${URL:-http://127.0.0.1:8080 (put a TLS tunnel in front)}"
