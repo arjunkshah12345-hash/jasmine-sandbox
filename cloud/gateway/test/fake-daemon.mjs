@@ -97,7 +97,12 @@ export function fakeDaemon({ apiKey = "", templates = [{ name: "default", vcpus:
     if (!rest && req.method === "DELETE") return sbx.delete(s.id), json(res, 204);
     if (rest === "pause") return (s.state = "paused"), json(res, 204);
     if (rest === "resume") return (s.state = "running"), json(res, 200, { restore_ms: 5 });
-    if (rest === "exec") return (s.state = "running"), json(res, 200, { exit_code: 0, stdout: `ran ${JSON.stringify(b.cmd)}`, stderr: "" });
+    if (rest === "exec") {
+      // `grow N` makes this sandbox's next checkpoints N bytes bigger (for the storage limit test).
+      const g = /^grow (\d+)$/.exec(b.cmd ?? "");
+      if (g) s.grow = Number(g[1]);
+      return (s.state = "running"), json(res, 200, { exit_code: 0, stdout: `ran ${JSON.stringify(b.cmd)}`, stderr: "" });
+    }
     if (rest === "snapshot") {
       const name = `snap_${randomBytes(6).toString("hex")}`;
       tpl.set(name, { ...tpl.get(s.template), name, source_sandbox: s.id });
@@ -111,7 +116,7 @@ export function fakeDaemon({ apiKey = "", templates = [{ name: "default", vcpus:
         sandbox: s.id,
         base: s.template,
         created_unix: Math.floor(Date.now() / 1000),
-        bytes: 32,
+        bytes: 32 + (s.grow ?? 0),
         files: 1,
         dirs: 0,
         symlinks: 0,

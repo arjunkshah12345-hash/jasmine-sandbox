@@ -57,6 +57,7 @@ before(async () => {
       LIMIT_TOTAL: "5",
       LIMIT_SNAPSHOTS: "2",
       LIMIT_CHECKPOINTS: "2",
+      LIMIT_CHECKPOINT_BYTES: "1000000",
       TRIAL_USD: "2",
       // $36 per vCPU-hour = 1 cent per vCPU-second, so spend shows up fast.
       RATE_VCPU_HOUR: "36",
@@ -304,6 +305,19 @@ test("per-account checkpoint limit is enforced", async () => {
   assert.match(over.body.error, /2 checkpoints/);
   const ids = (await req("alice", "GET", "/v1/checkpoints")).body.map((c) => c.id);
   for (const id of ids) await req("alice", "DELETE", `/v1/checkpoints/${id}`);
+  await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
+});
+
+test("checkpoint storage limit: an oversized checkpoint is refused and not kept", async () => {
+  const s = (await req("alice", "POST", "/v1/sandboxes", {})).body;
+  await req("alice", "POST", `/v1/sandboxes/${s.id}/exec`, { cmd: "grow 999990" });
+  const big = await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`);
+  assert.equal(big.status, 413);
+  assert.match(big.body.error, /storage limit/);
+  assert.equal((await req("alice", "GET", "/v1/checkpoints")).body.length, 0, "the oversized checkpoint was deleted");
+  await req("alice", "POST", `/v1/sandboxes/${s.id}/exec`, { cmd: "grow 0" });
+  assert.equal((await req("alice", "POST", `/v1/sandboxes/${s.id}/checkpoint`)).status, 201, "small checkpoints still fit");
+  for (const c of (await req("alice", "GET", "/v1/checkpoints")).body) await req("alice", "DELETE", `/v1/checkpoints/${c.id}`);
   await req("alice", "DELETE", `/v1/sandboxes/${s.id}`);
 });
 

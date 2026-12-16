@@ -144,6 +144,8 @@ async function ownedCheckpoint(a, id) {
   return hit;
 }
 
+const fmtBytes = (n) => (n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GiB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MiB` : `${Math.ceil(n / 1024)} KiB`);
+
 const cleanCheckpoint = (a, c) => {
   const { key: _key, ...rest } = c;
   return { ...rest, labels: Object.fromEntries(Object.entries(c.labels ?? {}).filter(([k]) => !k.startsWith(RESERVED))) };
@@ -339,10 +341,18 @@ async function api(req, res, url, account) {
       return send(res, r.status, r.status < 300 ? { ...r.body, source_sandbox: undefined } : r.body);
     }
     if (rest[0] === "checkpoint" && m === "POST") {
-      const n = (await allCheckpoints(a)).length;
-      if (n >= limitsOf(a).checkpoints) throw new HttpError(429, `limit of ${limitsOf(a).checkpoints} checkpoints reached; delete one`);
+      const mine = await allCheckpoints(a);
+      const lim = limitsOf(a);
+      if (mine.length >= lim.checkpoints) throw new HttpError(429, `limit of ${lim.checkpoints} checkpoints reached; delete one`);
+      const used = mine.reduce((t, { c }) => t + (c.bytes ?? 0), 0);
+      if (used >= lim.checkpointBytes) throw new HttpError(429, `checkpoint storage limit of ${fmtBytes(lim.checkpointBytes)} reached; delete some`);
       const r = await call(h, "POST", `/v1/sandboxes/${s.id}/checkpoint`, undefined, 600_000);
       if (r.status < 300) Object.assign(s, { state: "running", pausedSince: null });
+      // The size is known only after capture: drop a checkpoint that would go over the limit.
+      if (r.status < 300 && used + (r.body?.bytes ?? 0) > lim.checkpointBytes) {
+        await call(h, "DELETE", `/v1/checkpoints/${r.body.id}`).catch(() => {});
+        throw new HttpError(413, `this checkpoint (${fmtBytes(r.body.bytes)}) would exceed your checkpoint storage limit of ${fmtBytes(lim.checkpointBytes)} (${fmtBytes(used)} used); delete some first`);
+      }
       return send(res, r.status, r.status < 300 ? cleanCheckpoint(a, r.body) : r.body);
     }
     if (["exec", "files", "mounts"].includes(rest[0])) {
